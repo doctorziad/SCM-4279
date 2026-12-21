@@ -1,0 +1,1 @@
+﻿[2026-12-21T00:18:20Z] SKIPPED: kubectl CLI is not installed on this machine. Run on a host with Docker/kind/kubectl and re-run scripts/capture-evidence.ps1.

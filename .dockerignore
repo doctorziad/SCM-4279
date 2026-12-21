@@ -1,0 +1,10 @@
+**/.git
+**/.vs
+**/.vscode
+**/bin
+**/obj
+**/TestResults
+docs/evidence
+deploy/k8s/secret.yaml
+.env
+.env.*

@@ -1,0 +1,84 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261221021705
+Username: LAPTOP-KQUAOT0T\Ziad
+RunAs User: LAPTOP-KQUAOT0T\Ziad
+Configuration Name: 
+Machine: LAPTOP-KQUAOT0T (Microsoft Windows NT 10.0.26200.0)
+Host Application: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -File scripts/build-test-deploy.ps1 -SkipDocker
+Process ID: 16212
+PSVersion: 5.1.26100.10248
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.10248
+BuildVersion: 10.0.26100.10248
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Using dotnet: C:\Users\Zead\.dotnet\dotnet.exe
+SDK Version: 8.0.428
+Repo Root:   C:\Users\Zead\OneDrive\سطح المكتب\SCM-4279
+
+=== [2026-12-21 02:17:05Z] STEP: Restore NuGet packages ===
+
+
+=== [2026-12-21 02:17:07Z] STEP: Build solution (Release) ===
+
+
+=== [2026-12-21 02:17:14Z] STEP: Run unit & integration tests (stop on failure) ===
+Build started 12/21/2026 2:17:15 AM.
+     1>Project "C:\Users\Zead\OneDrive\سطح المكتب\SCM-4279\SCM-4279.sln" on node 1 (VSTest target(s)).
+     1>ValidateSolutionConfiguration:
+         Building solution configuration "Release|Any CPU".
+Test run for C:\Users\Zead\OneDrive\سطح المكتب\SCM-4279\tests\Scm4279.Tests\bin\Release\net8.0\Scm4279.Tests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 17.11.2 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 8.0.34)
+[xUnit.net 00:00:00.32]   Discovering: Scm4279.Tests
+[xUnit.net 00:00:00.36]   Discovered:  Scm4279.Tests
+[xUnit.net 00:00:00.37]   Starting:    Scm4279.Tests
+  Passed Scm4279.Tests.CreditsStoreTests.ResetStore_RestoresAllSeedCapacitiesAndClearsReleasedIds [10 ms]
+  Passed Scm4279.Tests.CreditsStoreTests.ReserveCredits_RejectsInvalidQuantityOrDays_WithoutChangingState(quantity: 0, days: 2) [2 ms]
+  Passed Scm4279.Tests.CreditsStoreTests.ReserveCredits_RejectsInvalidQuantityOrDays_WithoutChangingState(quantity: -3, days: 2) [< 1 ms]
+  Passed Scm4279.Tests.CreditsStoreTests.ReserveCredits_RejectsInvalidQuantityOrDays_WithoutChangingState(quantity: 1, days: 5) [< 1 ms]
+  Passed Scm4279.Tests.CreditsStoreTests.ReserveCredits_RejectsInvalidQuantityOrDays_WithoutChangingState(quantity: 2, days: -1) [< 1 ms]
+  Passed Scm4279.Tests.CreditsStoreTests.ReserveCredits_RejectsInvalidQuantityOrDays_WithoutChangingState(quantity: 1, days: 0) [< 1 ms]
+  Passed Scm4279.Tests.CreditsStoreTests.ReserveCredits_AcceptsInclusiveDayBoundaries_AndCalculatesCost(quantity: 5, days: 4, expectedCost: 20) [< 1 ms]
+  Passed Scm4279.Tests.CreditsStoreTests.ReserveCredits_AcceptsInclusiveDayBoundaries_AndCalculatesCost(quantity: 1, days: 1, expectedCost: 1) [< 1 ms]
+  Passed Scm4279.Tests.CreditsStoreTests.ReserveCredits_InsufficientCapacity_LeavesStateUnchanged [< 1 ms]
+  Passed Scm4279.Tests.CreditsStoreTests.SeedCapacities_MatchAssignmentParameters [1 ms]
+  Passed Scm4279.Tests.CreditsStoreTests.ReleaseCredits_DuplicateReleaseRejected_WithoutAlteringCapacity [< 1 ms]
+  Passed Scm4279.Tests.CreditsStoreTests.AdjustCredits_AppliesDelta_AndRejectsInsufficientCapacityWithoutMutation [< 1 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.BusinessRuleBoundaries_EnforcedOnCreate(quantity: 1, days: 0, expected: BadRequest) [701 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.BusinessRuleBoundaries_EnforcedOnCreate(quantity: 0, days: 2, expected: BadRequest) [16 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.BusinessRuleBoundaries_EnforcedOnCreate(quantity: -2, days: 2, expected: BadRequest) [5 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.BusinessRuleBoundaries_EnforcedOnCreate(quantity: 2, days: 4, expected: Created) [43 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.BusinessRuleBoundaries_EnforcedOnCreate(quantity: 1, days: 5, expected: BadRequest) [5 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.BusinessRuleBoundaries_EnforcedOnCreate(quantity: 1, days: 1, expected: Created) [6 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.Soap11_ExposesWsdl_ReflectsMutations_AndReturnsFaultForInvalidResource [238 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.Security_JwtValidation_AndRbacEnforcement [26 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.WebSocket_ValidatesJwt_AcksSubscribe_AndBroadcastsToResourceSubscribers [72 ms]
+[xUnit.net 00:00:04.14]   Finished:    Scm4279.Tests
+  Passed Scm4279.Tests.RentalIntegrationTests.FailClosed_WhenGrpcUnavailable_Returns503 [2 s]
+  Passed Scm4279.Tests.RentalIntegrationTests.CrudLifecycle_AndDuplicateReleaseProtection_WorkEndToEnd [24 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.InsufficientCapacity_Returns409_AndLeavesBothServicesUnchanged [10 ms]
+
+Test Run Successful.
+Total tests: 24
+     Passed: 24
+ Total time: 4.6663 Seconds
+     1>Done Building Project "C:\Users\Zead\OneDrive\سطح المكتب\SCM-4279\SCM-4279.sln" (VSTest target(s)).
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:06.37
+Skipping Docker build/load/deploy (-SkipDocker specified).
+**********************
+Windows PowerShell transcript end
+End time: 20261221021721
+**********************

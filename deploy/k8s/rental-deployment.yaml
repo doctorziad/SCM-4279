@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rental-service-4279
+  namespace: scm-4279
+  labels:
+    app: rental-service-4279
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rental-service-4279
+  template:
+    metadata:
+      labels:
+        app: rental-service-4279
+    spec:
+      containers:
+        - name: rental-service-4279
+          image: rental-service-4279:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: ASPNETCORE_URLS
+              value: "http://+:8080"
+            - name: CREDITS_GRPC_URL
+              value: "http://credits-service-4279:50051"
+            - name: Swagger__Enabled
+              value: "true"
+            - name: JWT_SIGNING_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: scm-4279-secrets
+                  key: JWT_SIGNING_KEY
+            - name: JWT_ISSUER
+              valueFrom:
+                secretKeyRef:
+                  name: scm-4279-secrets
+                  key: JWT_ISSUER
+            - name: JWT_AUDIENCE
+              valueFrom:
+                secretKeyRef:
+                  name: scm-4279-secrets
+                  key: JWT_AUDIENCE
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "384Mi"
+---
+# Internal ClusterIP service (SOAP and gRPC remain internal; no public Ingress).
+# Use `kubectl port-forward -n scm-4279 svc/rental-service-4279 8080:8080` locally.
+apiVersion: v1
+kind: Service
+metadata:
+  name: rental-service-4279
+  namespace: scm-4279
+  labels:
+    app: rental-service-4279
+spec:
+  type: ClusterIP
+  selector:
+    app: rental-service-4279
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP

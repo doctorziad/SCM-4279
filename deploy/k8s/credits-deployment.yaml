@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: credits-service-4279
+  namespace: scm-4279
+  labels:
+    app: credits-service-4279
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: credits-service-4279
+  template:
+    metadata:
+      labels:
+        app: credits-service-4279
+    spec:
+      containers:
+        - name: credits-service-4279
+          image: credits-service-4279:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: grpc
+              containerPort: 50051
+              protocol: TCP
+          env:
+            - name: GRPC_PORT
+              value: "50051"
+          readinessProbe:
+            tcpSocket:
+              port: 50051
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 50051
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+---
+# Internal-only ClusterIP service for gRPC HTTP/2 (no public Ingress).
+apiVersion: v1
+kind: Service
+metadata:
+  name: credits-service-4279
+  namespace: scm-4279
+  labels:
+    app: credits-service-4279
+spec:
+  type: ClusterIP
+  selector:
+    app: credits-service-4279
+  ports:
+    - name: grpc
+      port: 50051
+      targetPort: 50051
+      protocol: TCP
+      appProtocol: grpc

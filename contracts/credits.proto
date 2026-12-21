@@ -1,0 +1,70 @@
+syntax = "proto3";
+
+package credits.v1;
+
+option csharp_namespace = "CreditsService.Contracts";
+
+service CreditsManager {
+  rpc GetAvailability (AvailabilityRequest) returns (AvailabilityResponse);
+  rpc ReserveCredits (ReserveCreditsRequest) returns (CreditsMutationResponse);
+  rpc AdjustCredits (AdjustCreditsRequest) returns (CreditsMutationResponse);
+  rpc ReleaseCredits (ReleaseCreditsRequest) returns (CreditsMutationResponse);
+  rpc ResetStore (ResetStoreRequest) returns (ResetStoreResponse);
+}
+
+message AvailabilityRequest {
+  string resource_id = 1;
+}
+
+message AvailabilityResponse {
+  string resource_id = 1;
+  int32 total_capacity = 2;
+  int32 reserved_credits = 3;
+  int32 remaining_capacity = 4;
+  bool available = 5;
+}
+
+message ReserveCreditsRequest {
+  string transaction_id = 1;
+  string resource_id = 2;
+  int32 quantity = 3;
+  int32 days = 4;
+}
+
+message AdjustCreditsRequest {
+  string transaction_id = 1;
+  string resource_id = 2;
+  int32 new_quantity = 3;
+  int32 new_days = 4;
+}
+
+message ReleaseCreditsRequest {
+  string transaction_id = 1;
+  string resource_id = 2;
+}
+
+message CreditsMutationResponse {
+  bool success = 1;
+  string transaction_id = 2;
+  string resource_id = 3;
+  int32 old_cost = 4;
+  int32 new_cost = 5;
+  int32 delta = 6;
+  int32 total_capacity = 7;
+  int32 remaining_capacity = 8;
+  string message = 9;
+}
+
+message ResetStoreRequest {
+}
+
+message ResourceSeedSummary {
+  string resource_id = 1;
+  int32 capacity = 2;
+}
+
+message ResetStoreResponse {
+  bool success = 1;
+  string message = 2;
+  repeated ResourceSeedSummary resources = 3;
+}

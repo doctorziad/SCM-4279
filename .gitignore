@@ -1,0 +1,30 @@
+# Build artifacts
+bin/
+obj/
+*.user
+*.suo
+*.cache
+.vs/
+.vscode/
+.idea/
+
+# Local secrets & environment files (never commit!)
+.env
+.env.*
+deploy/k8s/secret.yaml
+*.pfx
+*.pem
+*.key
+*.crt
+*token*.txt
+
+# Test & transient logs
+TestResults/
+*.trx
+*.coverage
+edge-profile/
+.edge-tmp/
+
+# OS files
+Thumbs.db
+.DS_Store

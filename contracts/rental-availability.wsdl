@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<wsdl:definitions
+  xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+  xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+  xmlns:tns="http://scm-4279.local/soap/rental-availability"
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  targetNamespace="http://scm-4279.local/soap/rental-availability"
+  name="RentalAvailabilityService">
+
+  <wsdl:types>
+    <xsd:schema targetNamespace="http://scm-4279.local/soap/rental-availability" elementFormDefault="qualified">
+      <xsd:element name="GetResourceAvailability">
+        <xsd:complexType>
+          <xsd:sequence>
+            <xsd:element name="resourceId" type="xsd:string" minOccurs="1" maxOccurs="1" />
+          </xsd:sequence>
+        </xsd:complexType>
+      </xsd:element>
+
+      <xsd:element name="GetResourceAvailabilityResponse">
+        <xsd:complexType>
+          <xsd:sequence>
+            <xsd:element name="GetResourceAvailabilityResult" type="tns:ResourceAvailabilityDto" minOccurs="0" maxOccurs="1" nillable="true" />
+          </xsd:sequence>
+        </xsd:complexType>
+      </xsd:element>
+
+      <xsd:complexType name="ResourceAvailabilityDto">
+        <xsd:sequence>
+          <xsd:element name="ResourceId" type="xsd:string" minOccurs="1" maxOccurs="1" />
+          <xsd:element name="TotalCapacity" type="xsd:int" minOccurs="1" maxOccurs="1" />
+          <xsd:element name="ReservedCredits" type="xsd:int" minOccurs="1" maxOccurs="1" />
+          <xsd:element name="RemainingCapacity" type="xsd:int" minOccurs="1" maxOccurs="1" />
+          <xsd:element name="Available" type="xsd:boolean" minOccurs="1" maxOccurs="1" />
+        </xsd:sequence>
+      </xsd:complexType>
+
+      <xsd:element name="ResourceAvailabilityFault" type="tns:ResourceAvailabilityFaultDto" />
+      <xsd:complexType name="ResourceAvailabilityFaultDto">
+        <xsd:sequence>
+          <xsd:element name="ErrorCode" type="xsd:string" minOccurs="1" maxOccurs="1" />
+          <xsd:element name="ResourceId" type="xsd:string" minOccurs="0" maxOccurs="1" />
+          <xsd:element name="Message" type="xsd:string" minOccurs="1" maxOccurs="1" />
+        </xsd:sequence>
+      </xsd:complexType>
+    </xsd:schema>
+  </wsdl:types>
+
+  <wsdl:message name="GetResourceAvailabilityInput">
+    <wsdl:part name="parameters" element="tns:GetResourceAvailability" />
+  </wsdl:message>
+
+  <wsdl:message name="GetResourceAvailabilityOutput">
+    <wsdl:part name="parameters" element="tns:GetResourceAvailabilityResponse" />
+  </wsdl:message>
+
+  <wsdl:message name="ResourceAvailabilityFaultMessage">
+    <wsdl:part name="fault" element="tns:ResourceAvailabilityFault" />
+  </wsdl:message>
+
+  <wsdl:portType name="IRentalAvailabilitySoapService">
+    <wsdl:operation name="GetResourceAvailability">
+      <wsdl:input message="tns:GetResourceAvailabilityInput" />
+      <wsdl:output message="tns:GetResourceAvailabilityOutput" />
+      <wsdl:fault name="ResourceAvailabilityFault" message="tns:ResourceAvailabilityFaultMessage" />
+    </wsdl:operation>
+  </wsdl:portType>
+
+  <wsdl:binding name="BasicHttpBinding_IRentalAvailabilitySoapService" type="tns:IRentalAvailabilitySoapService">
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http" style="document" />
+    <wsdl:operation name="GetResourceAvailability">
+      <soap:operation soapAction="http://scm-4279.local/soap/rental-availability/IRentalAvailabilitySoapService/GetResourceAvailability" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+      <wsdl:fault name="ResourceAvailabilityFault">
+        <soap:fault name="ResourceAvailabilityFault" use="literal" />
+      </wsdl:fault>
+    </wsdl:operation>
+  </wsdl:binding>
+
+  <wsdl:service name="RentalAvailabilitySoapService">
+    <wsdl:port name="BasicHttpBinding_IRentalAvailabilitySoapService" binding="tns:BasicHttpBinding_IRentalAvailabilitySoapService">
+      <soap:address location="http://rental-service-4279:8080/soap/rental-availability" />
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

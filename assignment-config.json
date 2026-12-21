@@ -1,0 +1,64 @@
+{
+  "studentId": "4278",
+  "assignmentNumber": 4279,
+  "repositoryName": "SCM-4279",
+  "project": "Equipment: Rental / Rental credits",
+  "namespace": "scm-4279",
+  "images": {
+    "rentalService": "rental-service-4279:1.0",
+    "creditsService": "credits-service-4279:1.0"
+  },
+  "services": {
+    "serviceA": {
+      "name": "rental-service-4279",
+      "role": "Rental / Transactions (REST, SOAP 1.1, WebSocket, JWT Auth, gRPC client)",
+      "port": 8080,
+      "restBasePath": "/api/rentals",
+      "soapPath": "/soap/rental-availability",
+      "webSocketPath": "/ws/rentals",
+      "swaggerPath": "/swagger"
+    },
+    "serviceB": {
+      "name": "credits-service-4279",
+      "role": "Credits / Availability (gRPC over HTTP/2)",
+      "port": 50051,
+      "protocol": "h2c"
+    }
+  },
+  "seedResources": [
+    {
+      "resourceId": "4279-R1",
+      "initialCapacity": 4299
+    },
+    {
+      "resourceId": "4279-R2",
+      "initialCapacity": 4304
+    },
+    {
+      "resourceId": "4279-R3",
+      "initialCapacity": 4309
+    }
+  ],
+  "businessRule": {
+    "formula": "cost = quantity * days",
+    "minQuantity": 1,
+    "minDays": 1,
+    "maxDays": 4,
+    "duplicateReleaseProtection": true,
+    "failClosedOnGrpcError": true
+  },
+  "security": {
+    "authentication": "JWT Bearer (HMAC-SHA256)",
+    "validatedClaims": ["signature", "exp", "iss", "aud"],
+    "roles": {
+      "user": ["POST /api/rentals", "GET /api/rentals/{id}", "WS /ws/rentals"],
+      "admin": ["POST /api/rentals", "GET /api/rentals/{id}", "PUT /api/rentals/{id}", "DELETE /api/rentals/{id}", "POST /api/admin/reset", "WS /ws/rentals"]
+    },
+    "runtimeEnvironmentVariables": [
+      "JWT_SIGNING_KEY",
+      "JWT_ISSUER",
+      "JWT_AUDIENCE",
+      "CREDITS_GRPC_URL"
+    ]
+  }
+}
