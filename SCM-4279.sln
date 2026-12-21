@@ -2,13 +2,13 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CreditsService", "src\CreditsService\CreditsService.csproj", "{A1B2C3D4-4279-0001-0001-000000000001}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CreditsService", "src\ServiceB\CreditsService.csproj", "{A1B2C3D4-4279-0001-0001-000000000001}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RentalService", "src\RentalService\RentalService.csproj", "{A1B2C3D4-4279-0001-0001-000000000002}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RentalService", "src\ServiceA\RentalService.csproj", "{A1B2C3D4-4279-0001-0001-000000000002}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TokenGenerator", "src\TokenGenerator\TokenGenerator.csproj", "{A1B2C3D4-4279-0001-0001-000000000003}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TokenGenerator", "clients\TokenGenerator\TokenGenerator.csproj", "{A1B2C3D4-4279-0001-0001-000000000003}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WsClient", "src\WsClient\WsClient.csproj", "{A1B2C3D4-4279-0001-0001-000000000004}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WsClient", "clients\WsClient\WsClient.csproj", "{A1B2C3D4-4279-0001-0001-000000000004}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Scm4279.Tests", "tests\Scm4279.Tests\Scm4279.Tests.csproj", "{A1B2C3D4-4279-0001-0001-000000000005}"
 EndProject

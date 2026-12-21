@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Protobuf Include="..\..\contracts\credits.proto" Link="Protos\credits.proto" GrpcServices="Server" />
+    <Protobuf Include="..\..\protos\credits.proto" Link="Protos\credits.proto" GrpcServices="Server" />
   </ItemGroup>
 
   <ItemGroup>

@@ -20,8 +20,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\CreditsService\CreditsService.csproj" Aliases="CreditsSvc" />
-    <ProjectReference Include="..\..\src\RentalService\RentalService.csproj" Aliases="RentalSvc" />
+    <ProjectReference Include="..\..\src\ServiceB\CreditsService.csproj" Aliases="CreditsSvc" />
+    <ProjectReference Include="..\..\src\ServiceA\RentalService.csproj" Aliases="RentalSvc" />
   </ItemGroup>
 
 </Project>
