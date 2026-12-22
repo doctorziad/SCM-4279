@@ -28,6 +28,7 @@ Stored in `assignment-config.json`:
 - `assignment-config.json` — assignment parameters, seed capacities, business rules, and image names.
 - `SCM-4279.sln` — .NET 8 solution referencing all services, clients, and tests.
 - `protos/credits.proto` — `proto3` contract shared by Service B (server) and Service A (client).
+- `docs/openapi.json` — exported OpenAPI 3.0.1 specification for the Service A REST API.
 - `docs/rental-availability.wsdl` — SOAP 1.1 WSDL contract for read-only availability queries.
 - `src/ServiceB` — ASP.NET Core gRPC server (`CreditsService.csproj`, `Grpc.AspNetCore`, HTTP/2 on port `50051`) owning resource capacities, active reservations, released transaction IDs, and reset (`src/ServiceB/Dockerfile`).
 - `src/ServiceA` — ASP.NET Core Web API (`RentalService.csproj`, HTTP/1.1 on port `8080` / `18080` locally, `src/ServiceA/Dockerfile`) exposing:
@@ -186,7 +187,7 @@ set JWT_AUDIENCE=scm-4279-api
 
 3. **Verify health & open Swagger UI:**
    - Health check: `Invoke-RestMethod -Uri "http://localhost:18080/health"` → `{"status":"ok","service":"rental-service-4279","assignment":4279}`
-   - Swagger UI: `http://localhost:18080/swagger/index.html` (OpenAPI JSON: `http://localhost:18080/swagger/v1/swagger.json`)
+   - Swagger UI: `http://localhost:18080/swagger/index.html` (live OpenAPI JSON: `http://localhost:18080/swagger/v1/swagger.json`, saved snapshot: `docs/openapi.json`)
    - Click **Authorize**, paste `$USER_TOKEN` or `$ADMIN_TOKEN` (without the `Bearer ` prefix), and use **Try it out**.
 
 4. **Terminal 3 — Try full REST CRUD, delta, boundaries & duplicate release:**
