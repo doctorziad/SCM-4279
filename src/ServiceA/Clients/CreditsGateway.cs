@@ -68,6 +68,8 @@ public sealed class CreditsGateway
         }
         catch (RpcException ex)
         {
+            await UndoIfAnswerWasLostAsync(ex, options => _client.ReleaseCreditsAsync(
+                new ReleaseCreditsRequest { TransactionId = transactionId, ResourceId = resourceId }, options));
             return MapRpcException<CreditsMutationResponse>("ReserveCredits", ex);
         }
         catch (Exception ex)
@@ -82,6 +84,8 @@ public sealed class CreditsGateway
         string resourceId,
         int newQuantity,
         int newDays,
+        int oldQuantity,
+        int oldDays,
         CancellationToken ct = default)
     {
         try
@@ -101,6 +105,8 @@ public sealed class CreditsGateway
         }
         catch (RpcException ex)
         {
+            await UndoIfAnswerWasLostAsync(ex, options => _client.AdjustCreditsAsync(
+                new AdjustCreditsRequest { TransactionId = transactionId, ResourceId = resourceId, NewQuantity = oldQuantity, NewDays = oldDays }, options));
             return MapRpcException<CreditsMutationResponse>("AdjustCredits", ex);
         }
         catch (Exception ex)
@@ -158,6 +164,27 @@ public sealed class CreditsGateway
         {
             _logger.LogError(ex, "Unexpected gRPC error in ResetStore");
             return new GrpcCallOutcome<ResetStoreResponse>(false, 503, "CreditsServiceUnavailable", "Credits service unavailable.", null);
+        }
+    }
+
+    /// <summary>
+    /// Service B may have changed the credits even though its answer never arrived. The caller gets an error,
+    /// so the change is taken back. If B did not apply it, or is still down, the undo call simply fails.
+    /// </summary>
+    private async Task UndoIfAnswerWasLostAsync(RpcException ex, Func<CallOptions, AsyncUnaryCall<CreditsMutationResponse>> undo)
+    {
+        if (ex.StatusCode is not (StatusCode.DeadlineExceeded or StatusCode.Unavailable or StatusCode.Cancelled))
+        {
+            return; // B answered and refused: nothing was changed.
+        }
+
+        try
+        {
+            await undo(new CallOptions(deadline: DateTime.UtcNow.Add(_timeout)));
+        }
+        catch (RpcException undoError)
+        {
+            _logger.LogWarning("Undo not applied: {Status}", undoError.StatusCode);
         }
     }
 

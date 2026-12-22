@@ -42,6 +42,24 @@ public sealed class CreditsStore
         ResetInternal();
     }
 
+    /// <summary>Creates the store with the capacities and limits from assignment-config.json.</summary>
+    public static CreditsStore FromAssignmentConfig(string? path = null)
+    {
+        var config = new ConfigurationBuilder()
+            .AddJsonFile(path ?? Path.Combine(AppContext.BaseDirectory, "assignment-config.json"), optional: false)
+            .Build();
+
+        var seeds = config.GetSection("seedResources").GetChildren()
+            .ToDictionary(r => r["resourceId"]!, r => r.GetValue<int>("initialCapacity"));
+        if (seeds.Count == 0)
+        {
+            throw new InvalidOperationException("assignment-config.json has no seedResources.");
+        }
+
+        var rule = config.GetRequiredSection("businessRule");
+        return new CreditsStore(seeds, rule.GetValue<int>("minQuantity"), rule.GetValue<int>("minDays"), rule.GetValue<int>("maxDays"));
+    }
+
     public ResourceState? GetAvailability(string resourceId)
     {
         if (string.IsNullOrWhiteSpace(resourceId))

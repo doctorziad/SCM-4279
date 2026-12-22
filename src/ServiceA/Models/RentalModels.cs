@@ -28,7 +28,7 @@ public sealed class CreateRentalRequest
     [Range(1, int.MaxValue, ErrorMessage = "quantity must be >= 1.")]
     public int Quantity { get; set; }
 
-    [Range(1, 4, ErrorMessage = "days must be strictly between 1 and 4 inclusive.")]
+    [Range(1, int.MaxValue, ErrorMessage = "days must be >= 1.")] // the upper limit is in assignment-config.json, checked by Service B
     public int Days { get; set; }
 
     [StringLength(100)]
@@ -40,7 +40,7 @@ public sealed class UpdateRentalRequest
     [Range(1, int.MaxValue, ErrorMessage = "quantity must be >= 1.")]
     public int Quantity { get; set; }
 
-    [Range(1, 4, ErrorMessage = "days must be strictly between 1 and 4 inclusive.")]
+    [Range(1, int.MaxValue, ErrorMessage = "days must be >= 1.")] // the upper limit is in assignment-config.json, checked by Service B
     public int Days { get; set; }
 
     [StringLength(100)]

@@ -124,6 +124,8 @@ public sealed class RentalsController : ControllerBase
             existing.ResourceId,
             request.Quantity,
             request.Days,
+            existing.Quantity,
+            existing.Days,
             ct);
 
         if (!adjustOutcome.IsSuccess || adjustOutcome.Value is null)

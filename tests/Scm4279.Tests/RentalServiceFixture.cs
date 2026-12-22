@@ -11,6 +11,7 @@ using CoreWCF.Channels;
 using CoreWCF.Configuration;
 using CoreWCF.Description;
 using CreditsSvc::CreditsService.Services;
+using Grpc.Core.Interceptors;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -237,7 +238,7 @@ public sealed class RentalServiceFixture : IAsyncLifetime
         return app;
     }
 
-    private static async Task<WebApplication> StartCreditsHostAsync()
+    public static async Task<WebApplication> StartCreditsHostAsync(Interceptor? interceptor = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -253,8 +254,13 @@ public sealed class RentalServiceFixture : IAsyncLifetime
             });
         });
 
-        builder.Services.AddSingleton(_ => new CreditsStore());
+        builder.Services.AddSingleton(_ => CreditsStore.FromAssignmentConfig());
         builder.Services.AddGrpc();
+        if (interceptor is not null)
+        {
+            builder.Services.AddSingleton(interceptor.GetType(), interceptor);
+            builder.Services.Configure<Grpc.AspNetCore.Server.GrpcServiceOptions>(o => o.Interceptors.Add(interceptor.GetType()));
+        }
 
         var app = builder.Build();
         app.MapGrpcService<CreditsGrpcService>();

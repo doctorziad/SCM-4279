@@ -66,7 +66,9 @@ builder.Services.AddTransient<RentalAvailabilitySoapService>();
 builder.Services.AddGrpcClient<CreditsManager.CreditsManagerClient>(options =>
 {
     options.Address = new Uri(creditsGrpcUrl);
-});
+})
+// Without a limit, a connection attempt made while Service B is down can hang, and Service A keeps answering 503 after B is back.
+.ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(1) });
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>

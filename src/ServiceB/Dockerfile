@@ -2,6 +2,7 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
 COPY protos/credits.proto protos/credits.proto
+COPY assignment-config.json assignment-config.json
 COPY src/ServiceB/CreditsService.csproj src/ServiceB/
 RUN dotnet restore src/ServiceB/CreditsService.csproj
 

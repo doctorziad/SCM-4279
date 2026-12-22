@@ -20,21 +20,8 @@ if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URL
     });
 }
 
-var seedSection = builder.Configuration.GetSection("SeedResources").GetChildren();
-var seedCapacities = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-foreach (var child in seedSection)
-{
-    if (int.TryParse(child.Value, out var capacity) && capacity > 0)
-    {
-        seedCapacities[child.Key] = capacity;
-    }
-}
-
-var minQuantity = builder.Configuration.GetValue("BusinessRule:MinQuantity", CreditsStore.DefaultMinQuantity);
-var minDays = builder.Configuration.GetValue("BusinessRule:MinDays", CreditsStore.DefaultMinDays);
-var maxDays = builder.Configuration.GetValue("BusinessRule:MaxDays", CreditsStore.DefaultMaxDays);
-
-builder.Services.AddSingleton(_ => new CreditsStore(seedCapacities, minQuantity, minDays, maxDays));
+// Capacities and business rule limits come from assignment-config.json (one place to change them).
+builder.Services.AddSingleton(CreditsStore.FromAssignmentConfig());
 builder.Services.AddGrpc();
 
 var app = builder.Build();

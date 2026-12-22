@@ -184,6 +184,36 @@ public sealed class RentalIntegrationTests : IClassFixture<RentalServiceFixture>
     }
 
     [Fact]
+    public async Task LostGrpcAnswer_Returns503_AndTheCreditsAreGivenBack()
+    {
+        // Service B applies the change but answers too late, so Service A cannot know what happened.
+        var late = new LateAnswerInterceptor();
+        await using var credits = await RentalServiceFixture.StartCreditsHostAsync(late);
+        await using var rental = await _fixture.StartRentalHostAsync(RentalServiceFixture.GetAddress(credits));
+        using var client = new HttpClient { BaseAddress = new Uri(RentalServiceFixture.GetAddress(rental)) };
+        var admin = _fixture.CreateToken("Admin");
+
+        late.DelayNext = "ReserveCredits";
+        var create = await client.SendAsync(Authed(HttpMethod.Post, "/api/rentals", admin, new { resourceId = "4279-R1", quantity = 3, days = 2 }));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, create.StatusCode);
+
+        // All 4299 credits are free again: 1 credit used now leaves exactly 4298.
+        var ok = await client.SendAsync(Authed(HttpMethod.Post, "/api/rentals", admin, new { resourceId = "4279-R1", quantity = 1, days = 1 }));
+        var rentalRecord = (await ok.Content.ReadFromJsonAsync<RentalRecord>(JsonOptions))!;
+        Assert.Equal(4298, rentalRecord.RemainingCapacity);
+
+        late.DelayNext = "AdjustCredits";
+        var update = await client.SendAsync(Authed(HttpMethod.Put, $"/api/rentals/{rentalRecord.TransactionId}", admin, new { quantity = 5, days = 4 }));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, update.StatusCode);
+
+        // The old reservation (1 credit) is back, so releasing it returns to the full capacity.
+        var delete = await client.SendAsync(Authed(HttpMethod.Delete, $"/api/rentals/{rentalRecord.TransactionId}", admin));
+        var deleted = (await delete.Content.ReadFromJsonAsync<RentalDeleteResponse>(JsonOptions))!;
+        Assert.Equal(1, deleted.ReleasedCost);
+        Assert.Equal(4299, deleted.RemainingCapacity);
+    }
+
+    [Fact]
     public async Task Soap11_ExposesWsdl_ReflectsMutations_AndReturnsFaultForInvalidResource()
     {
         await ResetAsync();

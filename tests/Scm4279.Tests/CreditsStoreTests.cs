@@ -11,8 +11,9 @@ public sealed class CreditsStoreTests
     [Fact]
     public void SeedCapacities_MatchAssignmentParameters()
     {
-        var store = new CreditsStore();
+        var store = CreditsStore.FromAssignmentConfig();
 
+        Assert.Equal((1, 1, 4), (store.MinQuantity, store.MinDays, store.MaxDays));
         Assert.Equal(4299, store.GetAvailability("4279-R1")?.TotalCapacity);
         Assert.Equal(4299, store.GetAvailability("4279-R1")?.RemainingCapacity);
         Assert.Equal(4304, store.GetAvailability("4279-R2")?.TotalCapacity);
