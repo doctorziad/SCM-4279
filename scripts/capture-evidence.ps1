@@ -8,6 +8,7 @@ param(
     [string]$RentalBaseUrl = "http://localhost:8080",
     [string]$Namespace = "scm-4279",
     [string]$Configuration = "Release",
+    [string]$KubeContext = "kind-scm-4279",
     [switch]$SkipTests,
     [switch]$SkipBrowser
 )
@@ -247,6 +248,10 @@ try {
 
         $dotnet = Resolve-DotNetPath
         if ($env:JWT_SIGNING_KEY -and $dotnet) {
+            foreach ($client in "TokenGenerator", "WsClient") {
+                & $dotnet build "clients/$client" -c $Configuration --verbosity quiet --nologo | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw "Build of clients/$client failed." }
+            }
             $adminJwt   = ((& $dotnet run --no-build -c $Configuration --project "clients/TokenGenerator" -- --role Admin --raw) | Out-String).Trim()
             if ($LASTEXITCODE -ne 0 -or -not $adminJwt) { throw "Failed to generate Admin JWT via TokenGenerator." }
             $userJwt    = ((& $dotnet run --no-build -c $Configuration --project "clients/TokenGenerator" -- --role User --raw) | Out-String).Trim()
@@ -263,6 +268,15 @@ try {
                 $code = [int]$_.Exception.Response.StatusCode
                 $secLines.Add("Expired token POST /api/rentals -> HTTP $code (expected 401)")
             }
+
+            # One WebSocket connection stays open while REST creates, updates and cancels a rental: ack + 3 events.
+            $wsOut = [System.IO.Path]::GetTempFileName()
+            $env:JWT_TOKEN = $userJwt # through the environment, so the token is not on a command line
+            $wsUrl = ($RentalBaseUrl.TrimEnd('/') -replace '^http', 'ws') + "/ws/rentals"
+            $ws = Start-Process $dotnet -PassThru -RedirectStandardOutput $wsOut -WorkingDirectory $RepoRoot `
+                -ArgumentList "run --no-build -c $Configuration --project clients/WsClient -- --url $wsUrl --resource 4279-R1 --max-messages 4 --timeout-seconds 30"
+            $env:JWT_TOKEN = $null
+            foreach ($i in 1..60) { if ((Get-Content $wsOut -Raw) -match '"type":"ack"') { break }; Start-Sleep -Milliseconds 250 }
 
             $created = Invoke-RestMethod -Uri "$($RentalBaseUrl.TrimEnd('/'))/api/rentals" -Method Post `
                 -ContentType "application/json" -Headers @{ Authorization = "Bearer $userJwt" } `
@@ -313,6 +327,15 @@ try {
                 $demoLines.Add("--- Duplicate DELETE /api/rentals/{id} -> HTTP $code (expected 409) ---")
             }
 
+            $ws.WaitForExit(15000) | Out-Null
+            $wsText = Get-Content $wsOut
+            Remove-Item $wsOut -ErrorAction SilentlyContinue
+            $demoLines.Add("--- WebSocket console client: one open connection ---")
+            foreach ($line in $wsText) { $demoLines.Add($line) }
+            foreach ($eventType in "created", "updated", "cancelled") {
+                if (-not ($wsText -match "`"eventType`":`"$eventType`"")) { throw "WebSocket event '$eventType' was not received." }
+            }
+
             # Reset store back to clean seed capacities
             $resetResp = Invoke-RestMethod -Uri "$($RentalBaseUrl.TrimEnd('/'))/api/admin/reset" -Method Post `
                 -Headers @{ Authorization = "Bearer $adminJwt" }
@@ -334,29 +357,7 @@ try {
         Write-Warning "RentalService not reachable at $healthUrl; wrote placeholder notices in 02 & 03 logs (see 01-dotnet-tests.log for automated end-to-end coverage)."
     }
 
-    # 3. Kubernetes deployment snapshot
-    $k8sLog = Join-Path $EvidenceDir "04-k8s-deployment.log"
-    if (Get-Command kubectl -ErrorAction SilentlyContinue) {
-        Write-Host "=== Capturing Kubernetes state -> $k8sLog ===" -ForegroundColor Cyan
-        $prevPref = $ErrorActionPreference
-        $ErrorActionPreference = "Continue"
-        $out = @()
-        $out += "[$timestamp] kubectl get all -n $Namespace"
-        $out += (kubectl get all -n $Namespace 2>&1)
-        $out += ""
-        $out += "--- Rollout Status ---"
-        $out += (kubectl rollout status deployment/credits-service-4279 -n $Namespace --timeout=10s 2>&1)
-        $out += (kubectl rollout status deployment/rental-service-4279 -n $Namespace --timeout=10s 2>&1)
-        $ErrorActionPreference = $prevPref
-        $out | Out-File -FilePath $k8sLog -Encoding utf8
-        Write-Host "Saved $k8sLog" -ForegroundColor Green
-    } else {
-        "[$timestamp] SKIPPED: kubectl CLI is not installed on this machine. Run on a host with Docker/kind/kubectl and re-run scripts/capture-evidence.ps1." |
-            Out-File -FilePath $k8sLog -Encoding utf8
-        Write-Warning "kubectl not found; recorded notice in $k8sLog"
-    }
-
-    # 4. Real browser screenshots (Edge headless, never fake PNGs)
+    # 3. Real browser screenshots (Edge headless, never fake PNGs)
     if (-not $SkipBrowser) {
         $index = 5
         foreach ($url in $Urls) {
@@ -371,6 +372,66 @@ try {
         }
     } else {
         Write-Host "Skipping browser screenshots (-SkipBrowser)." -ForegroundColor Yellow
+    }
+
+    # 4. Kubernetes: objects, a gRPC outage, pod replacement and a rolling update (last, because it closes the port-forward)
+    $k8sLog = Join-Path $EvidenceDir "04-k8s-deployment.log"
+    if (Get-Command kubectl -ErrorAction SilentlyContinue) {
+        Write-Host "=== Capturing Kubernetes checks -> $k8sLog ===" -ForegroundColor Cyan
+        $k8sLines = New-Object System.Collections.Generic.List[string]
+        function Invoke-Kubectl {
+            $k8sLines.Add("")
+            $k8sLines.Add("> kubectl $args")
+            $previous = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
+            kubectl --context $KubeContext -n $Namespace @args 2>&1 | ForEach-Object { $k8sLines.Add("$_") }
+            $code = $LASTEXITCODE
+            $ErrorActionPreference = $previous
+            if ($code -ne 0) { $k8sLines | Out-File $k8sLog -Encoding utf8; throw "kubectl $args failed. See $k8sLog" }
+        }
+        function Send-Rental {
+            try {
+                Invoke-RestMethod -Uri "$($RentalBaseUrl.TrimEnd('/'))/api/rentals" -Method Post -ContentType "application/json" -TimeoutSec 20 `
+                    -Headers @{ Authorization = "Bearer $adminJwt" } -Body '{"transactionId":"TX-OUTAGE","resourceId":"4279-R2","quantity":2,"days":2}' | Out-Null
+                return 201
+            } catch { return [int]$_.Exception.Response.StatusCode }
+        }
+
+        $k8sLines.Add("[$timestamp] Kubernetes checks in namespace $Namespace")
+        Invoke-Kubectl get all -o wide
+        $k8sLines.Add(""); $k8sLines.Add("# The Secret exists; only the sizes are shown")
+        Invoke-Kubectl describe secret scm-4279-secrets
+
+        if ($serviceUp -and $adminJwt) {
+            $k8sLines.Add(""); $k8sLines.Add("# gRPC failure: stop the credits service. POST must be 503.")
+            Invoke-Kubectl scale deployment/credits-service-4279 --replicas=0
+            Invoke-Kubectl wait --for=delete pod -l app=credits-service-4279 --timeout=60s
+            $down = Send-Rental
+            $k8sLines.Add("POST /api/rentals (TX-OUTAGE) -> HTTP $down (expected 503)")
+            $k8sLines.Add(""); $k8sLines.Add("# Start it again. The same transaction ID works, so the failed request saved nothing.")
+            Invoke-Kubectl scale deployment/credits-service-4279 --replicas=1
+            Invoke-Kubectl rollout status deployment/credits-service-4279 --timeout=60s
+            Start-Sleep -Seconds 2
+            $back = Send-Rental
+            $k8sLines.Add("POST /api/rentals (TX-OUTAGE) -> HTTP $back (expected 201)")
+            if ($down -ne 503 -or $back -ne 201) { $k8sLines | Out-File $k8sLog -Encoding utf8; throw "gRPC failure check: got $down and $back, expected 503 and 201." }
+        }
+
+        $k8sLines.Add(""); $k8sLines.Add("# Pod replacement: delete the pod, Kubernetes creates a new one")
+        Invoke-Kubectl delete pod -l app=credits-service-4279
+        Invoke-Kubectl rollout status deployment/credits-service-4279 --timeout=60s
+        Invoke-Kubectl get pods
+        $k8sLines.Add(""); $k8sLines.Add("# Rolling update")
+        Invoke-Kubectl rollout restart deployment/rental-service-4279
+        Invoke-Kubectl rollout status deployment/rental-service-4279 --timeout=120s
+        Invoke-Kubectl rollout history deployment/rental-service-4279
+        Invoke-Kubectl get pods -o wide
+        $k8sLines | Out-File -FilePath $k8sLog -Encoding utf8
+        Write-Host "Saved $k8sLog" -ForegroundColor Green
+    } else {
+        "[$timestamp] SKIPPED: kubectl CLI is not installed on this machine. Run on a host with Docker/kind/kubectl and re-run scripts/capture-evidence.ps1." |
+            Out-File -FilePath $k8sLog -Encoding utf8
+        Write-Warning "kubectl not found; recorded notice in $k8sLog"
     }
 
     Write-Host ""

@@ -5,17 +5,17 @@
 **Project:** `Equipment: Rental / Rental credits`  
 **Repository:** `SCM-4279`  
 **Namespace:** `scm-4279`  
-**Container Images:** `rental-service-4279:1.0` (Service A), `credits-service-4279:1.0` (Service B)  
+**Container Images:** `rental-service-4279` (Service A), `credits-service-4279` (Service B), tagged `1.0.<commits>-<commit>`  
 **Business Rules:**
 - Cost formula: `cost = quantity * days`
 - `quantity >= 1`
 - `days` must be strictly between `1` and `4` inclusive (`1 <= days <= 4`)
 - Duplicate release protection enabled (second release rejected with `AlreadyExists` / HTTP `409` without altering capacity)
-- Fail-closed on gRPC error (if gRPC fails or rejects, no transaction is created, updated, or deleted)
+- Fail-closed on gRPC error (if gRPC fails or rejects, no transaction is created or updated). If only the answer of Service B is lost, Service A takes the change back
 
 ## Initial Seed Configuration
 
-Stored in `assignment-config.json`:
+Stored in `assignment-config.json`. Service B reads the capacities and the business rule limits from this file when it starts, so a change there is enough:
 
 | Resource ID | Description | Initial Capacity |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ Stored in `assignment-config.json`:
   - **WebSocket API** (`/ws/rentals`) for JSON resource subscriptions (`{"action":"subscribe","resourceId":"4279-R1"}`) and live `created` / `updated` / `cancelled` broadcasts
   - **JWT Bearer Security & RBAC** validating signature, `exp`, `iss`, and `aud` on REST requests and WebSocket handshakes (`PUT`, `DELETE`, and `POST /api/admin/reset` restricted to `Admin` role; `403 Forbidden` for valid `User` tokens)
 - `k8s/` — Kubernetes manifests for namespace `scm-4279` (`namespace.yaml`, `credits-deployment.yaml`, `rental-deployment.yaml`, and placeholder `secret.yaml.example` — never commit real secrets).
-- `Jenkinsfile` & `scripts/` — CI/CD pipeline (`Jenkinsfile`), stop-on-failure build/test/Docker/kind/K8s script (`scripts/build-test-deploy.ps1`), and automated log + Edge headless screenshot script (`scripts/capture-evidence.ps1`).
+- `Jenkinsfile` & `scripts/` — CI/CD pipeline (`Jenkinsfile`), stop-on-failure test/build/deploy script that runs from a Git commit (`scripts/build-test-deploy.ps1`), and automated log + Edge headless screenshot script (`scripts/capture-evidence.ps1`).
 - `clients/TokenGenerator` — local CLI generating dummy `Admin`, `User`, and expired JWTs with signing key, issuer, and audience supplied strictly via env/args.
 - `clients/WsClient` — console WebSocket test client subscribing to resource updates and printing live JSON events.
 - `tests/Scm4279.Tests` — xUnit unit and end-to-end integration tests covering CRUD, boundaries, insufficient capacity, duplicate release, fail-closed gRPC (`503`), SOAP valid/WSDL/fault, WebSocket notifications, and JWT `401`/`403`.
@@ -381,71 +381,52 @@ Live WSDL endpoint: `http://localhost:18080/soap/rental-availability?wsdl`
 
 ### Task 6 — Containers, Kubernetes (`scm-4279`), and CI/CD
 
-> **Paths Updated:** `src/ServiceA/Dockerfile`, `src/ServiceB/Dockerfile`, `k8s/*.yaml`, `Jenkinsfile`, `scripts/build-test-deploy.ps1`, `scripts/capture-evidence.ps1`, `.gitignore`, `.dockerignore`, and CLI usage messages now all use the current reorganized layout (`src/ServiceA`, `src/ServiceB`, `protos/`, `docs/`, `clients/`, `k8s/`, `evidence/`, and `evidence/screenshots/`).
-
-#### 6a. Build & Load Versioned Docker Images
+Install once (then open Docker Desktop and wait until it is running):
 ```powershell
-docker build -f src/ServiceB/Dockerfile -t credits-service-4279:1.0 .
-docker build -f src/ServiceA/Dockerfile -t rental-service-4279:1.0 .
-
-# If using kind:
-kind load docker-image credits-service-4279:1.0
-kind load docker-image rental-service-4279:1.0
+winget install Docker.DockerDesktop
+winget install Kubernetes.kind
+winget install Kubernetes.kubectl
 ```
 
-#### 6b. Deploy to Kubernetes (`scm-4279`), Rolling Update & Port-Forwarding
+#### 6a, 6b, 6c. One command, from the last commit
 ```powershell
-kubectl apply -f k8s/namespace.yaml
-
-# Create runtime Secret directly (never commit real keys to Git)
-kubectl create secret generic scm-4279-secrets -n scm-4279 `
-  --from-literal=JWT_SIGNING_KEY="$env:JWT_SIGNING_KEY" `
-  --from-literal=JWT_ISSUER="scm-4279-issuer" `
-  --from-literal=JWT_AUDIENCE="scm-4279-api"
-
-# Deploy both services (internal ClusterIP only; no public Ingress for SOAP/gRPC)
-kubectl apply -f k8s/credits-deployment.yaml
-kubectl apply -f k8s/rental-deployment.yaml
-kubectl rollout status deployment/credits-service-4279 -n scm-4279 --timeout=120s
-kubectl rollout status deployment/rental-service-4279 -n scm-4279 --timeout=120s
-kubectl get all -n scm-4279
-
-# Rolling update & pod replacement verification
-kubectl rollout restart deployment/rental-service-4279 -n scm-4279
-kubectl rollout status deployment/rental-service-4279 -n scm-4279
-kubectl get pods -n scm-4279 -o wide
-
-# Single pod replacement
-$pod = kubectl get pods -n scm-4279 -l app=credits-service-4279 -o jsonpath="{.items[0].metadata.name}"
-kubectl delete pod $pod -n scm-4279
-kubectl rollout status deployment/credits-service-4279 -n scm-4279
-
-# Port-forward Service A locally (SOAP and gRPC remain internal)
-kubectl port-forward -n scm-4279 svc/rental-service-4279 18080:8080
-# Optional: inspect Service B gRPC locally
-kubectl port-forward -n scm-4279 svc/credits-service-4279 50051:50051
-```
-
-#### 6c. Automated Build / Test / Deploy Pipeline & Jenkins
-```powershell
-# PowerShell automation (stops on first failure)
-pwsh -File scripts/build-test-deploy.ps1
-# Or Windows PowerShell 5.1:
 powershell -ExecutionPolicy Bypass -File scripts/build-test-deploy.ps1
-# Skip Docker/K8s locally when only verifying .NET:
-powershell -ExecutionPolicy Bypass -File scripts/build-test-deploy.ps1 -SkipDocker
 ```
-- **`Jenkinsfile`:** Configure a Windows Jenkins Pipeline job pointing at `Jenkinsfile` (runs restore → build → test gate → Docker build → `kind load` → K8s deploy → evidence capture, and archives `evidence/**` and `**/TestResults/*.trx`).
+It stops at the first error and does this:
+1. Makes a clean copy of the last Git commit. Files that are not committed are not used.
+2. Builds and runs all tests.
+3. Builds both images with a version tag.
+4. Creates the kind cluster `scm-4279` if it does not exist, and loads the images.
+5. Creates the namespace and the Secret (random key, never printed or saved in a file), and deploys both services.
+6. Checks REST, SOAP, WebSocket and JWT through a port-forward. Then it stops the credits service (503), starts it again (201), replaces a pod and does a rolling update.
+
+The logs are written to `evidence/`.
+
+| Command | What it does |
+| --- | --- |
+| `scripts/build-test-deploy.ps1 -SkipDocker` | Only the tests |
+| `scripts/build-test-deploy.ps1 -ProveStop` | Breaks the business rule in the temporary copy: the pipeline must stop at the tests |
+| `kubectl -n scm-4279 get all` | Shows the running objects |
+| `kubectl port-forward -n scm-4279 svc/rental-service-4279 18080:8080` | Opens Service A on localhost |
+| `kind delete cluster --name scm-4279` | Removes everything |
+
+To make tokens for the cluster by hand, read its key into your terminal first:
+```powershell
+$k = kubectl -n scm-4279 get secret scm-4279-secrets -o "jsonpath={.data.JWT_SIGNING_KEY}"
+$env:JWT_SIGNING_KEY = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($k))
+```
+
+**`Jenkinsfile`:** a Windows Pipeline job that runs the same script stage by stage (Test, Build, Deploy) and archives `evidence/`.
 
 ---
 
 ### Task 7 — Executable Tests, Evidence & Edge Headless Screenshots
 
-#### 7a. Run All 24 Automated Tests
+#### 7a. Run All 25 Automated Tests
 ```powershell
 & $DOTNET test SCM-4279.sln -c Release --no-build --verbosity normal
 ```
-Covers REST CRUD, business-rule boundaries (`quantity >= 1`, `days` in `1..4`), insufficient capacity rollback, `PUT` deltas, duplicate-release rejection (`409`), fail-closed gRPC (`503`), SOAP 1.1 valid/WSDL/fault responses, WebSocket JWT handshake + ack/error + broadcasts, and JWT `401`/`403` RBAC enforcement.
+Covers REST CRUD, business-rule boundaries (`quantity >= 1`, `days` in `1..4`), insufficient capacity rollback, `PUT` deltas, duplicate-release rejection (`409`), fail-closed gRPC (`503`), a lost gRPC answer (credits are given back), SOAP 1.1 valid/WSDL/fault responses, WebSocket JWT handshake + ack/error + broadcasts, and JWT `401`/`403` RBAC enforcement.
 
 #### 7b. Capture Real Microsoft Edge Headless Screenshots
 
@@ -470,7 +451,9 @@ powershell -ExecutionPolicy Bypass -File scripts/capture-evidence.ps1 -Browser e
 "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" --headless=new --disable-gpu --virtual-time-budget=5000 --window-size=1280,900 --user-data-dir="%TEMP%\scm4279-edge" --screenshot="%CD%\evidence\screenshots\swagger-ui.png" "http://localhost:18080/swagger/index.html"
 ```
 
-#### 7c. Existing Saved Evidence
+#### 7c. Saved Evidence
+The logs saved now are from 22 December: 24 tests, without Docker and Kubernetes. `scripts/build-test-deploy.ps1` replaces `pipeline-run.log` and logs 02 to 04, `-ProveStop` adds log 05, and `scripts/capture-evidence.ps1` replaces log 01.
+
 - `evidence/01-dotnet-tests.log` — `24 / 24` xUnit tests passed
 - `evidence/02-rest-soap-ws-demo.log` — Live REST, SOAP, SOAP Fault (`4279-INVALID`), duplicate `DELETE` (`409`), reset (`200`), and `WsClient`
 - `evidence/03-security-jwt-checks.log` — Missing/invalid/expired JWT (`401`), `User` (`403`), `Admin` (`200`)

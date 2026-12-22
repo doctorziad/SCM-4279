@@ -414,7 +414,7 @@
             "format": "int32"
           },
           "days": {
-            "maximum": 4,
+            "maximum": 2147483647,
             "minimum": 1,
             "type": "integer",
             "format": "int32"
@@ -681,7 +681,7 @@
             "format": "int32"
           },
           "days": {
-            "maximum": 4,
+            "maximum": 2147483647,
             "minimum": 1,
             "type": "integer",
             "format": "int32"
