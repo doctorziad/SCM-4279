@@ -15,8 +15,10 @@ param(
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$EvidenceDir = Join-Path $RepoRoot "docs\evidence"
+$EvidenceDir = Join-Path $RepoRoot "evidence"
+$ScreenshotsDir = Join-Path $EvidenceDir "screenshots"
 New-Item -ItemType Directory -Force -Path $EvidenceDir | Out-Null
+New-Item -ItemType Directory -Force -Path $ScreenshotsDir | Out-Null
 
 function Resolve-DotNetPath {
     $cmd = Get-Command dotnet -ErrorAction SilentlyContinue
@@ -245,11 +247,11 @@ try {
 
         $dotnet = Resolve-DotNetPath
         if ($env:JWT_SIGNING_KEY -and $dotnet) {
-            $adminJwt   = ((& $dotnet run --no-build -c $Configuration --project "src/TokenGenerator" -- --role Admin --raw) | Out-String).Trim()
+            $adminJwt   = ((& $dotnet run --no-build -c $Configuration --project "clients/TokenGenerator" -- --role Admin --raw) | Out-String).Trim()
             if ($LASTEXITCODE -ne 0 -or -not $adminJwt) { throw "Failed to generate Admin JWT via TokenGenerator." }
-            $userJwt    = ((& $dotnet run --no-build -c $Configuration --project "src/TokenGenerator" -- --role User --raw) | Out-String).Trim()
+            $userJwt    = ((& $dotnet run --no-build -c $Configuration --project "clients/TokenGenerator" -- --role User --raw) | Out-String).Trim()
             if ($LASTEXITCODE -ne 0 -or -not $userJwt) { throw "Failed to generate User JWT via TokenGenerator." }
-            $expiredJwt = ((& $dotnet run --no-build -c $Configuration --project "src/TokenGenerator" -- --role User --expires-minutes -5 --raw) | Out-String).Trim()
+            $expiredJwt = ((& $dotnet run --no-build -c $Configuration --project "clients/TokenGenerator" -- --role User --expires-minutes -5 --raw) | Out-String).Trim()
             if ($LASTEXITCODE -ne 0 -or -not $expiredJwt) { throw "Failed to generate expired JWT via TokenGenerator." }
 
             # Expired token -> 401
@@ -360,7 +362,7 @@ try {
         foreach ($url in $Urls) {
             if ([string]::IsNullOrWhiteSpace($url)) { continue }
             $slug = ConvertTo-SafeFileSlug -Url $url
-            $pngPath = Join-Path $EvidenceDir ("{0:D2}-{1}.png" -f $index, $slug)
+            $pngPath = Join-Path $ScreenshotsDir ("{0:D2}-{1}.png" -f $index, $slug)
             $saved = $false
             if ($Browser -eq "edge" -or $Browser -eq "auto") {
                 $saved = Save-EdgeScreenshot -Url $url -OutputPath $pngPath

@@ -1,13 +1,13 @@
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
-COPY contracts/credits.proto contracts/credits.proto
-COPY contracts/rental-availability.wsdl contracts/rental-availability.wsdl
-COPY src/RentalService/RentalService.csproj src/RentalService/
-RUN dotnet restore src/RentalService/RentalService.csproj
+COPY protos/credits.proto protos/credits.proto
+COPY docs/rental-availability.wsdl docs/rental-availability.wsdl
+COPY src/ServiceA/RentalService.csproj src/ServiceA/
+RUN dotnet restore src/ServiceA/RentalService.csproj
 
-COPY src/RentalService/ src/RentalService/
-RUN dotnet publish src/RentalService/RentalService.csproj -c Release -o /app/publish --no-restore
+COPY src/ServiceA/ src/ServiceA/
+RUN dotnet publish src/ServiceA/RentalService.csproj -c Release -o /app/publish --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app

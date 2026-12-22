@@ -11,7 +11,7 @@ obj/
 # Local secrets & environment files (never commit!)
 .env
 .env.*
-deploy/k8s/secret.yaml
+k8s/secret.yaml
 *.pfx
 *.pem
 *.key

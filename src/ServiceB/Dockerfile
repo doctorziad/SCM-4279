@@ -1,12 +1,12 @@
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
-COPY contracts/credits.proto contracts/credits.proto
-COPY src/CreditsService/CreditsService.csproj src/CreditsService/
-RUN dotnet restore src/CreditsService/CreditsService.csproj
+COPY protos/credits.proto protos/credits.proto
+COPY src/ServiceB/CreditsService.csproj src/ServiceB/
+RUN dotnet restore src/ServiceB/CreditsService.csproj
 
-COPY src/CreditsService/ src/CreditsService/
-RUN dotnet publish src/CreditsService/CreditsService.csproj -c Release -o /app/publish --no-restore
+COPY src/ServiceB/ src/ServiceB/
+RUN dotnet publish src/ServiceB/CreditsService.csproj -c Release -o /app/publish --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app

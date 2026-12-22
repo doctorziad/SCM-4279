@@ -10,7 +10,7 @@ var signingKey = options.Key ?? Environment.GetEnvironmentVariable("JWT_SIGNING_
 if (string.IsNullOrWhiteSpace(signingKey) || Encoding.UTF8.GetByteCount(signingKey) < 32)
 {
     Console.Error.WriteLine("ERROR: Provide a signing key >= 32 bytes via --key <secret> or JWT_SIGNING_KEY env var.");
-    Console.Error.WriteLine("Usage: dotnet run --project src/TokenGenerator -- [--role Admin|User|both] [--issuer scm-4279-issuer] [--audience scm-4279-api] [--expires-minutes 60] [--sub user-id] [--raw]");
+    Console.Error.WriteLine("Usage: dotnet run --project clients/TokenGenerator -- [--role Admin|User|both] [--issuer scm-4279-issuer] [--audience scm-4279-api] [--expires-minutes 60] [--sub user-id] [--raw]");
     return 1;
 }
 

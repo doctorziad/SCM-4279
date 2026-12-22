@@ -9,7 +9,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$EvidenceDir = Join-Path $RepoRoot "docs\evidence"
+$EvidenceDir = Join-Path $RepoRoot "evidence"
 $LogFile = Join-Path $EvidenceDir "pipeline-run.log"
 New-Item -ItemType Directory -Force -Path $EvidenceDir | Out-Null
 
@@ -87,11 +87,11 @@ try {
     }
 
     Invoke-Step "Build Credits Service image ($CreditsImage)" {
-        docker build -f "deploy/docker/Dockerfile.credits" -t $CreditsImage .
+        docker build -f "src/ServiceB/Dockerfile" -t $CreditsImage .
     }
 
     Invoke-Step "Build Rental Service image ($RentalImage)" {
-        docker build -f "deploy/docker/Dockerfile.rental" -t $RentalImage .
+        docker build -f "src/ServiceA/Dockerfile" -t $RentalImage .
     }
 
     if ($SkipDeploy) {
@@ -121,17 +121,17 @@ try {
     }
 
     Invoke-Step "Apply Kubernetes manifests in namespace '$Namespace'" {
-        kubectl apply -f "deploy/k8s/namespace.yaml"
+        kubectl apply -f "k8s/namespace.yaml"
         if ($LASTEXITCODE -ne 0) { throw "Failed to apply namespace.yaml" }
 
         $secretCheck = kubectl get secret scm-4279-secrets -n $Namespace --ignore-not-found
         if (-not $secretCheck) {
-            Write-Warning "Secret 'scm-4279-secrets' does not exist in namespace '$Namespace'. Create it from deploy/k8s/secret.yaml.example or 'kubectl create secret generic scm-4279-secrets -n $Namespace --from-literal=JWT_SIGNING_KEY=... --from-literal=JWT_ISSUER=scm-4279-issuer --from-literal=JWT_AUDIENCE=scm-4279-api' so rental-service-4279 can start."
+            Write-Warning "Secret 'scm-4279-secrets' does not exist in namespace '$Namespace'. Create it from k8s/secret.yaml.example or 'kubectl create secret generic scm-4279-secrets -n $Namespace --from-literal=JWT_SIGNING_KEY=... --from-literal=JWT_ISSUER=scm-4279-issuer --from-literal=JWT_AUDIENCE=scm-4279-api' so rental-service-4279 can start."
         }
 
-        kubectl apply -f "deploy/k8s/credits-deployment.yaml"
+        kubectl apply -f "k8s/credits-deployment.yaml"
         if ($LASTEXITCODE -ne 0) { throw "Failed to apply credits-deployment.yaml" }
-        kubectl apply -f "deploy/k8s/rental-deployment.yaml"
+        kubectl apply -f "k8s/rental-deployment.yaml"
         if ($LASTEXITCODE -ne 0) { throw "Failed to apply rental-deployment.yaml" }
 
         kubectl rollout status deployment/credits-service-4279 -n $Namespace --timeout=120s

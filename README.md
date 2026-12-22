@@ -147,13 +147,24 @@ set JWT_AUDIENCE=scm-4279-api
 ### Task 1 & Task 2 — gRPC Credits Service (Service B) & REST Rental Service (Service A)
 
 1. **Terminal 1 — Start Service B (gRPC HTTP/2 on port `50051`):**
+
+   **PowerShell:**
    ```powershell
    $env:GRPC_PORT = "50051"
    Remove-Item Env:ASPNETCORE_URLS -ErrorAction SilentlyContinue
    & $DOTNET run --no-build -c Release --project src/ServiceB
    ```
 
+   **Windows CMD:**
+   ```cmd
+   set GRPC_PORT=50051
+   set ASPNETCORE_URLS=
+   "%DOTNET%" run --no-build -c Release --project src/ServiceB
+   ```
+
 2. **Terminal 2 — Start Service A (REST, SOAP 1.1, WebSocket, Swagger on port `18080`):**
+
+   **PowerShell:**
    ```powershell
    $env:ASPNETCORE_URLS  = "http://localhost:18080"
    $env:CREDITS_GRPC_URL = "http://localhost:50051"
@@ -162,7 +173,16 @@ set JWT_AUDIENCE=scm-4279-api
    $env:JWT_AUDIENCE     = "scm-4279-api"
    & $DOTNET run --no-build -c Release --project src/ServiceA
    ```
-   *(Windows CMD uses `set` for the same environment variables.)*
+
+   **Windows CMD:**
+   ```cmd
+   set ASPNETCORE_URLS=http://localhost:18080
+   set CREDITS_GRPC_URL=http://localhost:50051
+   set JWT_SIGNING_KEY=<same-value-as-your-token-terminal>
+   set JWT_ISSUER=scm-4279-issuer
+   set JWT_AUDIENCE=scm-4279-api
+   "%DOTNET%" run --no-build -c Release --project src/ServiceA
+   ```
 
 3. **Verify health & open Swagger UI:**
    - Health check: `Invoke-RestMethod -Uri "http://localhost:18080/health"` → `{"status":"ok","service":"rental-service-4279","assignment":4279}`
@@ -257,6 +277,8 @@ Live WSDL endpoint: `http://localhost:18080/soap/rental-availability?wsdl`
    ```
 
 2. **Invalid resource ID — SOAP 1.1 Fault (`HTTP 500`):**
+
+   **PowerShell:**
    ```powershell
    $soapFault = $soapValid.Replace("4279-R1", "4279-INVALID")
    try {
@@ -269,7 +291,8 @@ Live WSDL endpoint: `http://localhost:18080/soap/rental-availability?wsdl`
      $_.ErrorDetails.Message
    }
    ```
-   *(Raw XML `<s:Fault>` via Windows CMD:)*
+
+   **Windows CMD (raw XML `<s:Fault>`):**
    ```cmd
    curl.exe -i -X POST http://localhost:18080/soap/rental-availability -H "Content-Type: text/xml; charset=utf-8" -H "SOAPAction: \"http://scm-4279.local/soap/rental-availability/IRentalAvailabilitySoapService/GetResourceAvailability\"" -d "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:tns=\"http://scm-4279.local/soap/rental-availability\"><soapenv:Body><tns:GetResourceAvailability><tns:resourceId>4279-INVALID</tns:resourceId></tns:GetResourceAvailability></soapenv:Body></soapenv:Envelope>"
    ```
@@ -283,14 +306,20 @@ Live WSDL endpoint: `http://localhost:18080/soap/rental-availability?wsdl`
 
 ### Task 4 — WebSocket Real-Time Updates (`/ws/rentals` + `clients/WsClient`)
 
-1. **Terminal 3 — Start console WebSocket client (PowerShell):**
+1. **Terminal 3 — Start console WebSocket client:**
+
+   **PowerShell:**
    ```powershell
    & $DOTNET run --no-build -c Release --project clients/WsClient -- `
      --url ws://localhost:18080/ws/rentals `
      --resource 4279-R1 `
      --token $USER_TOKEN
    ```
-   *(Windows CMD: replace `$USER_TOKEN` with `%USER_TOKEN%`.)*
+
+   **Windows CMD:**
+   ```cmd
+   "%DOTNET%" run --no-build -c Release --project clients/WsClient -- --url ws://localhost:18080/ws/rentals --resource 4279-R1 --token %USER_TOKEN%
+   ```
 
    Expected initial ack:
    ```json
@@ -351,7 +380,7 @@ Live WSDL endpoint: `http://localhost:18080/soap/rental-availability?wsdl`
 
 ### Task 6 — Containers, Kubernetes (`scm-4279`), and CI/CD
 
-> **Path Note:** After the folder reorganization, the Dockerfiles live at `src/ServiceA/Dockerfile` and `src/ServiceB/Dockerfile`, and the K8s manifests live in `k8s/`. Because all non-MSBuild files were kept unchanged during the move, update the `COPY` paths inside the Dockerfiles and the path strings inside `Jenkinsfile`, `scripts/build-test-deploy.ps1`, and `scripts/capture-evidence.ps1` before running Docker/CI automation against the new layout.
+> **Paths Updated:** `src/ServiceA/Dockerfile`, `src/ServiceB/Dockerfile`, `k8s/*.yaml`, `Jenkinsfile`, `scripts/build-test-deploy.ps1`, `scripts/capture-evidence.ps1`, `.gitignore`, `.dockerignore`, and CLI usage messages now all use the current reorganized layout (`src/ServiceA`, `src/ServiceB`, `protos/`, `docs/`, `clients/`, `k8s/`, `evidence/`, and `evidence/screenshots/`).
 
 #### 6a. Build & Load Versioned Docker Images
 ```powershell
@@ -418,22 +447,25 @@ powershell -ExecutionPolicy Bypass -File scripts/build-test-deploy.ps1 -SkipDock
 Covers REST CRUD, business-rule boundaries (`quantity >= 1`, `days` in `1..4`), insufficient capacity rollback, `PUT` deltas, duplicate-release rejection (`409`), fail-closed gRPC (`503`), SOAP 1.1 valid/WSDL/fault responses, WebSocket JWT handshake + ack/error + broadcasts, and JWT `401`/`403` RBAC enforcement.
 
 #### 7b. Capture Real Microsoft Edge Headless Screenshots
+
+**PowerShell:**
 ```powershell
-# Scripted evidence capture (skips unreachable URLs with a warning; never generates fake PNGs)
+# Scripted evidence capture (logs -> evidence/, PNGs -> evidence/screenshots/; skips unreachable URLs without creating fake images)
 powershell -ExecutionPolicy Bypass -File scripts/capture-evidence.ps1 -Browser edge -Urls @(
   "http://localhost:18080/swagger/index.html",
   "http://localhost:18080/soap/rental-availability?wsdl"
 )
 
-# Direct Edge headless command (PowerShell)
+# Direct Edge headless command
 & "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" `
   --headless=new --disable-gpu --virtual-time-budget=5000 --window-size=1280,900 `
   --user-data-dir="$env:TEMP\scm4279-edge" `
   --screenshot="$PWD\evidence\screenshots\swagger-ui.png" `
   "http://localhost:18080/swagger/index.html"
 ```
+
+**Windows CMD:**
 ```cmd
-REM Direct Edge headless command (Windows CMD)
 "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" --headless=new --disable-gpu --virtual-time-budget=5000 --window-size=1280,900 --user-data-dir="%TEMP%\scm4279-edge" --screenshot="%CD%\evidence\screenshots\swagger-ui.png" "http://localhost:18080/swagger/index.html"
 ```
 

@@ -14,7 +14,7 @@ var timeoutSeconds = int.TryParse(timeoutSecondsText, out var parsedTimeout) && 
 if (string.IsNullOrWhiteSpace(token))
 {
     Console.Error.WriteLine("ERROR: Provide a JWT token via --token <jwt> or JWT_TOKEN environment variable.");
-    Console.Error.WriteLine("Usage: dotnet run --project src/WsClient -- --url ws://localhost:8080/ws/rentals --resource 4279-R1 --token <jwt> [--max-messages 2] [--timeout-seconds 30]");
+    Console.Error.WriteLine("Usage: dotnet run --project clients/WsClient -- --url ws://localhost:8080/ws/rentals --resource 4279-R1 --token <jwt> [--max-messages 2] [--timeout-seconds 30]");
     return 1;
 }
 
