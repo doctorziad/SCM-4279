@@ -452,13 +452,13 @@ powershell -ExecutionPolicy Bypass -File scripts/capture-evidence.ps1 -Browser e
 ```
 
 #### 7c. Saved Evidence
-The logs saved now are from 22 December: 24 tests, without Docker and Kubernetes. `scripts/build-test-deploy.ps1` replaces `pipeline-run.log` and logs 02 to 04, `-ProveStop` adds log 05, and `scripts/capture-evidence.ps1` replaces log 01.
+The logs saved now are from 23 December, with Docker and a local `kind` cluster (images `1.0.8-77b01d1`). `scripts/build-test-deploy.ps1` replaces `pipeline-run.log` and logs 02 to 04, `-ProveStop` adds log 05, and log 01 is the output of `dotnet test`.
 
-- `evidence/01-dotnet-tests.log` — `24 / 24` xUnit tests passed
-- `evidence/02-rest-soap-ws-demo.log` — Live REST, SOAP, SOAP Fault (`4279-INVALID`), duplicate `DELETE` (`409`), reset (`200`), and `WsClient`
+- `evidence/01-dotnet-tests.log` — Full `dotnet test` output
+- `evidence/02-rest-soap-ws-demo.log` — Live REST, SOAP, SOAP Fault (`4279-INVALID`), duplicate `DELETE` (`409`), reset (`200`), and `WsClient` with `created` / `updated` / `cancelled` on one connection
 - `evidence/03-security-jwt-checks.log` — Missing/invalid/expired JWT (`401`), `User` (`403`), `Admin` (`200`)
-- `evidence/04-k8s-deployment.log` — Kubernetes status note (awaiting Docker/`kind`/`kubectl` host)
-- `evidence/pipeline-run.log` — Full PowerShell pipeline transcript
+- `evidence/04-k8s-deployment.log` — Running pods and services, credits service outage (`503`, then `201`), pod replacement and rolling update
+- `evidence/pipeline-run.log` — Full PowerShell pipeline transcript: `25 / 25` xUnit tests passed, image build, load into `kind`, deploy and checks
 - `evidence/screenshots/05-localhost-18080-swagger-index-html.png` — Edge headless capture of Swagger UI
 - `evidence/screenshots/06-localhost-18080-soap-rental-availability-wsdl.png` — Edge headless capture of SOAP 1.1 WSDL
 - `evidence/MANUAL-SCREENSHOTS-CHECKLIST.md` — Checklist of remaining manual captures
