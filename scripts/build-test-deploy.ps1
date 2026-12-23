@@ -58,6 +58,7 @@ Push-Location $RepoRoot
 try {
     $env:DOTNET_CLI_TELEMETRY_OPTOUT = "1"
     $env:DOTNET_NOLOGO = "1"
+    $env:BUILDX_NO_DEFAULT_ATTESTATIONS = "1" # plain images, so kind can load them
     $dotnet = Resolve-DotNetPath
     $sha = (git rev-parse --short=7 $Commit)
     if ($LASTEXITCODE -ne 0) { throw "Unknown commit '$Commit'." }
@@ -97,7 +98,9 @@ try {
         if (@(kind get clusters) -notcontains $KindCluster) {
             Invoke-Tool { kind create cluster --name $KindCluster --wait 120s }
         }
-        Invoke-Tool { kind load docker-image $creditsImage $rentalImage --name $KindCluster }
+        # Docker 29 can break 'kind load docker-image' (kind known issues, #3795): load a one-platform archive instead.
+        Invoke-Tool { docker image save --platform linux/amd64 -o images.tar $creditsImage $rentalImage }
+        Invoke-Tool { kind load image-archive images.tar --name $KindCluster }
 
         Write-Step "Deploy to namespace '$Namespace'"
         Invoke-Tool { kubectl --context $context apply -f k8s/namespace.yaml }
