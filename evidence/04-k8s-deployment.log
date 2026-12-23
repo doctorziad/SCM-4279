@@ -1,6 +1,93 @@
-﻿[2026-12-22T15:40:53Z] SKIPPED: kubectl CLI is not installed on this machine. Run on a host with Docker/kind/kubectl and re-run scripts/capture-evidence.ps1.
---- Environment Tool Availability Check ---
-docker  : NOT FOUND
-kind    : NOT FOUND
-kubectl : NOT FOUND
-Docker Desktop (Program Files) : NOT FOUND
+﻿[2026-12-23T21:03:06Z] Kubernetes checks in namespace scm-4279
+
+> kubectl get all -o wide
+NAME                                        READY   STATUS    RESTARTS   AGE     IP           NODE                     NOMINATED NODE   READINESS GATES
+pod/credits-service-4279-6fcfdfb4b6-49zdk   1/1     Running   0          2m29s   10.244.0.5   scm-4279-control-plane   <none>           <none>
+pod/rental-service-4279-7d9bf786b4-2bjc7    1/1     Running   0          2m18s   10.244.0.6   scm-4279-control-plane   <none>           <none>
+
+NAME                           TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)     AGE     SELECTOR
+service/credits-service-4279   ClusterIP   10.96.64.29    <none>        50051/TCP   2m29s   app=credits-service-4279
+service/rental-service-4279    ClusterIP   10.96.22.176   <none>        8080/TCP    2m18s   app=rental-service-4279
+
+NAME                                   READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS             IMAGES                               SELECTOR
+deployment.apps/credits-service-4279   1/1     1            1           2m29s   credits-service-4279   credits-service-4279:1.0.8-77b01d1   app=credits-service-4279
+deployment.apps/rental-service-4279    1/1     1            1           2m19s   rental-service-4279    rental-service-4279:1.0.8-77b01d1    app=rental-service-4279
+
+NAME                                              DESIRED   CURRENT   READY   AGE     CONTAINERS             IMAGES                               SELECTOR
+replicaset.apps/credits-service-4279-6fcfdfb4b6   1         1         1       2m29s   credits-service-4279   credits-service-4279:1.0.8-77b01d1   app=credits-service-4279,pod-template-hash=6fcfdfb4b6
+replicaset.apps/rental-service-4279-7d9bf786b4    1         1         1       2m19s   rental-service-4279    rental-service-4279:1.0.8-77b01d1    app=rental-service-4279,pod-template-hash=7d9bf786b4
+
+# The Secret exists; only the sizes are shown
+
+> kubectl describe secret scm-4279-secrets
+Name:         scm-4279-secrets
+Namespace:    scm-4279
+Labels:       <none>
+Annotations:  <none>
+
+Type:  Opaque
+
+Data
+====
+JWT_AUDIENCE:     12 bytes
+JWT_ISSUER:       15 bytes
+JWT_SIGNING_KEY:  44 bytes
+
+# gRPC failure: stop the credits service. POST must be 503.
+
+> kubectl scale deployment/credits-service-4279 --replicas=0
+deployment.apps/credits-service-4279 scaled
+
+> kubectl wait --for=delete pod -l app=credits-service-4279 --timeout=60s
+pod/credits-service-4279-6fcfdfb4b6-49zdk condition met
+POST /api/rentals (TX-OUTAGE) -> HTTP 503 (expected 503)
+
+# Start it again. The same transaction ID works, so the failed request saved nothing.
+
+> kubectl scale deployment/credits-service-4279 --replicas=1
+deployment.apps/credits-service-4279 scaled
+
+> kubectl rollout status deployment/credits-service-4279 --timeout=60s
+Waiting for deployment "credits-service-4279" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "credits-service-4279" rollout to finish: 0 of 1 updated replicas are available...
+deployment "credits-service-4279" successfully rolled out
+POST /api/rentals (TX-OUTAGE) -> HTTP 201 (expected 201)
+
+# Pod replacement: delete the pod, Kubernetes creates a new one
+
+> kubectl delete pod -l app=credits-service-4279
+pod "credits-service-4279-6fcfdfb4b6-k7dct" deleted from scm-4279 namespace
+
+> kubectl rollout status deployment/credits-service-4279 --timeout=60s
+Waiting for deployment "credits-service-4279" rollout to finish: 0 of 1 updated replicas are available...
+deployment "credits-service-4279" successfully rolled out
+
+> kubectl get pods
+NAME                                    READY   STATUS    RESTARTS   AGE
+credits-service-4279-6fcfdfb4b6-vj58m   1/1     Running   0          7s
+rental-service-4279-7d9bf786b4-2bjc7    1/1     Running   0          2m38s
+
+# Rolling update
+
+> kubectl rollout restart deployment/rental-service-4279
+deployment.apps/rental-service-4279 restarted
+
+> kubectl rollout status deployment/rental-service-4279 --timeout=120s
+Waiting for deployment spec update to be observed...
+Waiting for deployment "rental-service-4279" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "rental-service-4279" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "rental-service-4279" rollout to finish: 1 old replicas are pending termination...
+deployment "rental-service-4279" successfully rolled out
+
+> kubectl rollout history deployment/rental-service-4279
+deployment.apps/rental-service-4279 
+REVISION  CHANGE-CAUSE
+1         <none>
+2         <none>
+
+
+> kubectl get pods -o wide
+NAME                                    READY   STATUS        RESTARTS   AGE     IP           NODE                     NOMINATED NODE   READINESS GATES
+credits-service-4279-6fcfdfb4b6-vj58m   1/1     Running       0          15s     10.244.0.8   scm-4279-control-plane   <none>           <none>
+rental-service-4279-645986d6f6-4mt6w    1/1     Running       0          8s      10.244.0.9   scm-4279-control-plane   <none>           <none>
+rental-service-4279-7d9bf786b4-2bjc7    1/1     Terminating   0          2m46s   10.244.0.6   scm-4279-control-plane   <none>           <none>

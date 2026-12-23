@@ -1,12 +1,12 @@
 ﻿**********************
 Windows PowerShell transcript start
-Start time: 20261222174020
+Start time: 20261223230217
 Username: LAPTOP-KQUAOT0T\Ziad
 RunAs User: LAPTOP-KQUAOT0T\Ziad
 Configuration Name: 
 Machine: LAPTOP-KQUAOT0T (Microsoft Windows NT 10.0.26200.0)
 Host Application: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -File scripts/build-test-deploy.ps1
-Process ID: 12892
+Process ID: 20928
 PSVersion: 5.1.26100.10248
 PSEdition: Desktop
 PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.10248
@@ -16,32 +16,29 @@ WSManStackVersion: 3.0
 PSRemotingProtocolVersion: 2.3
 SerializationVersion: 1.1.0.1
 **********************
-Using dotnet: C:\Program Files\dotnet\dotnet.exe
-SDK Version: 8.0.428
-Repo Root:   C:\Users\Zead\OneDrive\سطح المكتب\SCM-4279
+Version 1.0.8-77b01d1 (commit 77b01d1), .NET SDK 8.0.428
+Note: files that are not committed are NOT part of this run.
 
-=== [2026-12-22 17:40:20Z] STEP: Restore NuGet packages ===
+=== [2026-12-23 23:02:17Z] STEP: Clean copy of commit 77b01d1 ===
 
+=== [2026-12-23 23:02:18Z] STEP: Build and test (stop on failure) ===
 
-=== [2026-12-22 17:40:22Z] STEP: Build solution (Release) ===
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
 
-
-=== [2026-12-22 17:40:26Z] STEP: Run unit & integration tests (stop on failure) ===
-Build started 12/22/2026 5:40:27 PM.
-     1>Project "C:\Users\Zead\OneDrive\سطح المكتب\SCM-4279\SCM-4279.sln" on node 1 (VSTest target(s)).
-     1>ValidateSolutionConfiguration:
-         Building solution configuration "Release|Any CPU".
-Test run for C:\Users\Zead\OneDrive\سطح المكتب\SCM-4279\tests\Scm4279.Tests\bin\Release\net8.0\Scm4279.Tests.dll (.NETCoreApp,Version=v8.0)
+Time Elapsed 00:00:07.58
+Test run for C:\Users\Zead\AppData\Local\Temp\scm4279-c42dc742bae6421e97c436a454f92793\tests\Scm4279.Tests\bin\Release\net8.0\Scm4279.Tests.dll (.NETCoreApp,Version=v8.0)
 VSTest version 17.11.2 (x64)
 
 Starting test execution, please wait...
 A total of 1 test files matched the specified pattern.
 [xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 8.0.34)
-[xUnit.net 00:00:00.36]   Discovering: Scm4279.Tests
-[xUnit.net 00:00:00.39]   Discovered:  Scm4279.Tests
-[xUnit.net 00:00:00.39]   Starting:    Scm4279.Tests
-  Passed Scm4279.Tests.CreditsStoreTests.ResetStore_RestoresAllSeedCapacitiesAndClearsReleasedIds [233 ms]
-  Passed Scm4279.Tests.CreditsStoreTests.ReserveCredits_RejectsInvalidQuantityOrDays_WithoutChangingState(quantity: 0, days: 2) [3 ms]
+[xUnit.net 00:00:02.22]   Discovering: Scm4279.Tests
+[xUnit.net 00:00:02.28]   Discovered:  Scm4279.Tests
+[xUnit.net 00:00:02.29]   Starting:    Scm4279.Tests
+  Passed Scm4279.Tests.CreditsStoreTests.ResetStore_RestoresAllSeedCapacitiesAndClearsReleasedIds [494 ms]
+  Passed Scm4279.Tests.CreditsStoreTests.ReserveCredits_RejectsInvalidQuantityOrDays_WithoutChangingState(quantity: 0, days: 2) [2 ms]
   Passed Scm4279.Tests.CreditsStoreTests.ReserveCredits_RejectsInvalidQuantityOrDays_WithoutChangingState(quantity: -3, days: 2) [1 ms]
   Passed Scm4279.Tests.CreditsStoreTests.ReserveCredits_RejectsInvalidQuantityOrDays_WithoutChangingState(quantity: 1, days: 5) [< 1 ms]
   Passed Scm4279.Tests.CreditsStoreTests.ReserveCredits_RejectsInvalidQuantityOrDays_WithoutChangingState(quantity: 2, days: -1) [< 1 ms]
@@ -49,36 +46,68 @@ A total of 1 test files matched the specified pattern.
   Passed Scm4279.Tests.CreditsStoreTests.ReserveCredits_AcceptsInclusiveDayBoundaries_AndCalculatesCost(quantity: 5, days: 4, expectedCost: 20) [< 1 ms]
   Passed Scm4279.Tests.CreditsStoreTests.ReserveCredits_AcceptsInclusiveDayBoundaries_AndCalculatesCost(quantity: 1, days: 1, expectedCost: 1) [< 1 ms]
   Passed Scm4279.Tests.CreditsStoreTests.ReserveCredits_InsufficientCapacity_LeavesStateUnchanged [< 1 ms]
-  Passed Scm4279.Tests.CreditsStoreTests.SeedCapacities_MatchAssignmentParameters [3 ms]
+  Passed Scm4279.Tests.CreditsStoreTests.SeedCapacities_MatchAssignmentParameters [28 ms]
   Passed Scm4279.Tests.CreditsStoreTests.ReleaseCredits_DuplicateReleaseRejected_WithoutAlteringCapacity [< 1 ms]
   Passed Scm4279.Tests.CreditsStoreTests.AdjustCredits_AppliesDelta_AndRejectsInsufficientCapacityWithoutMutation [1 ms]
-  Passed Scm4279.Tests.RentalIntegrationTests.BusinessRuleBoundaries_EnforcedOnCreate(quantity: 1, days: 0, expected: BadRequest) [311 ms]
-  Passed Scm4279.Tests.RentalIntegrationTests.BusinessRuleBoundaries_EnforcedOnCreate(quantity: 0, days: 2, expected: BadRequest) [9 ms]
-  Passed Scm4279.Tests.RentalIntegrationTests.BusinessRuleBoundaries_EnforcedOnCreate(quantity: -2, days: 2, expected: BadRequest) [3 ms]
-  Passed Scm4279.Tests.RentalIntegrationTests.BusinessRuleBoundaries_EnforcedOnCreate(quantity: 2, days: 4, expected: Created) [27 ms]
-  Passed Scm4279.Tests.RentalIntegrationTests.BusinessRuleBoundaries_EnforcedOnCreate(quantity: 1, days: 5, expected: BadRequest) [3 ms]
-  Passed Scm4279.Tests.RentalIntegrationTests.BusinessRuleBoundaries_EnforcedOnCreate(quantity: 1, days: 1, expected: Created) [7 ms]
-  Passed Scm4279.Tests.RentalIntegrationTests.Soap11_ExposesWsdl_ReflectsMutations_AndReturnsFaultForInvalidResource [188 ms]
-  Passed Scm4279.Tests.RentalIntegrationTests.Security_JwtValidation_AndRbacEnforcement [20 ms]
-  Passed Scm4279.Tests.RentalIntegrationTests.WebSocket_ValidatesJwt_AcksSubscribe_AndBroadcastsToResourceSubscribers [74 ms]
-[xUnit.net 00:00:03.94]   Finished:    Scm4279.Tests
+  Passed Scm4279.Tests.RentalIntegrationTests.LostGrpcAnswer_Returns503_AndTheCreditsAreGivenBack [5 s]
+  Passed Scm4279.Tests.RentalIntegrationTests.BusinessRuleBoundaries_EnforcedOnCreate(quantity: 1, days: 0, expected: BadRequest) [86 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.BusinessRuleBoundaries_EnforcedOnCreate(quantity: 0, days: 2, expected: BadRequest) [17 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.BusinessRuleBoundaries_EnforcedOnCreate(quantity: -2, days: 2, expected: BadRequest) [8 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.BusinessRuleBoundaries_EnforcedOnCreate(quantity: 2, days: 4, expected: Created) [12 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.BusinessRuleBoundaries_EnforcedOnCreate(quantity: 1, days: 5, expected: BadRequest) [15 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.BusinessRuleBoundaries_EnforcedOnCreate(quantity: 1, days: 1, expected: Created) [6 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.Soap11_ExposesWsdl_ReflectsMutations_AndReturnsFaultForInvalidResource [240 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.Security_JwtValidation_AndRbacEnforcement [21 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.WebSocket_ValidatesJwt_AcksSubscribe_AndBroadcastsToResourceSubscribers [68 ms]
   Passed Scm4279.Tests.RentalIntegrationTests.FailClosed_WhenGrpcUnavailable_Returns503 [2 s]
-  Passed Scm4279.Tests.RentalIntegrationTests.CrudLifecycle_AndDuplicateReleaseProtection_WorkEndToEnd [24 ms]
-  Passed Scm4279.Tests.RentalIntegrationTests.InsufficientCapacity_Returns409_AndLeavesBothServicesUnchanged [11 ms]
+[xUnit.net 00:00:12.20]   Finished:    Scm4279.Tests
+  Passed Scm4279.Tests.RentalIntegrationTests.CrudLifecycle_AndDuplicateReleaseProtection_WorkEndToEnd [38 ms]
+  Passed Scm4279.Tests.RentalIntegrationTests.InsufficientCapacity_Returns409_AndLeavesBothServicesUnchanged [16 ms]
 
 Test Run Successful.
-Total tests: 24
-     Passed: 24
- Total time: 4.6994 Seconds
-     1>Done Building Project "C:\Users\Zead\OneDrive\سطح المكتب\SCM-4279\SCM-4279.sln" (VSTest target(s)).
+Total tests: 25
+     Passed: 25
+ Total time: 14.2472 Seconds
 
-Build succeeded.
-    0 Warning(s)
-    0 Error(s)
+=== [2026-12-23 23:02:43Z] STEP: Build images with version tag 1.0.8-77b01d1 ===
+sha256:5485d66cbdf8c05555d7f43f541e7a78c9b4af7b566b4fbc4c56beb1e7c6b4bd
+sha256:9f89ed38c74cad946392d4c423d3f9cf35a6412626c49c51bee0deecedc2f331
 
-Time Elapsed 00:00:05.96
-WARNING: Docker CLI not found. Skipping image build and Kubernetes deployment.
+=== [2026-12-23 23:02:48Z] STEP: Load images into the kind cluster 'scm-4279' ===
+
+=== [2026-12-23 23:03:03Z] STEP: Deploy to namespace 'scm-4279' ===
+namespace/scm-4279 unchanged
+Secret scm-4279-secrets already exists, keeping it.
+deployment.apps/credits-service-4279 unchanged
+service/credits-service-4279 unchanged
+deployment "credits-service-4279" successfully rolled out
+deployment.apps/rental-service-4279 unchanged
+service/rental-service-4279 unchanged
+deployment "rental-service-4279" successfully rolled out
+
+=== [2026-12-23 23:03:04Z] STEP: Check the running services and save the evidence ===
+Skipping tests (-SkipTests).
+=== Capturing live REST/SOAP demo -> C:\dev\SCM-4279\evidence\02-rest-soap-ws-demo.log ===
+PS>TerminatingError(Invoke-WebRequest): "s:ClientResource '4279-INVALID' was not found.NotFound4279-INVALIDResource '4279-INVALID' was not found."
+PS>TerminatingError(Invoke-WebRequest): "The remote server returned an error: (401) Unauthorized."
+>> TerminatingError(Invoke-WebRequest): "The remote server returned an error: (401) Unauthorized."
+PS>TerminatingError(Invoke-WebRequest): "The remote server returned an error: (401) Unauthorized."
+PS>TerminatingError(Invoke-WebRequest): "The remote server returned an error: (403) Forbidden."
+>> TerminatingError(Invoke-WebRequest): "The remote server returned an error: (403) Forbidden."
+PS>TerminatingError(Invoke-WebRequest): "The remote server returned an error: (409) Conflict."
+Saved C:\dev\SCM-4279\evidence\02-rest-soap-ws-demo.log and C:\dev\SCM-4279\evidence\03-security-jwt-checks.log
+Capturing Edge screenshot: http://localhost:18080/swagger/index.html -> C:\dev\SCM-4279\evidence\screenshots\05-localhost-18080-swagger-index-html.png
+Saved screenshot: C:\dev\SCM-4279\evidence\screenshots\05-localhost-18080-swagger-index-html.png (28878 bytes)
+Capturing Edge screenshot: http://localhost:18080/soap/rental-availability?wsdl -> C:\dev\SCM-4279\evidence\screenshots\06-localhost-18080-soap-rental-availability-wsdl.png
+Saved screenshot: C:\dev\SCM-4279\evidence\screenshots\06-localhost-18080-soap-rental-availability-wsdl.png (42958 bytes)
+=== Capturing Kubernetes checks -> C:\dev\SCM-4279\evidence\04-k8s-deployment.log ===
+PS>TerminatingError(Invoke-RestMethod): "The remote server returned an error: (503) Server Unavailable."
+Saved C:\dev\SCM-4279\evidence\04-k8s-deployment.log
+
+Evidence capture complete in: C:\dev\SCM-4279\evidence
+
+PIPELINE PASSED: 1.0.8-77b01d1 (stage: All)
 **********************
 Windows PowerShell transcript end
-End time: 20261222174033
+End time: 20261223230403
 **********************

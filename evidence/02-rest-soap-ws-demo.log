@@ -1,4 +1,4 @@
-﻿[2026-12-22T15:40:53Z] Live Demo Check against http://localhost:18080
+﻿[2026-12-23T21:03:06Z] Live Demo Check against http://localhost:18080
 --- GET /health ---
 {"status":"ok","service":"rental-service-4279","assignment":4279}
 --- GET /soap/rental-availability?wsdl (first 15 lines) ---
@@ -8,18 +8,19 @@ HTTP 200: <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Bod
 --- SOAP Fault Check (4279-INVALID) ---
 HTTP 500: s:ClientResource '4279-INVALID' was not found.NotFound4279-INVALIDResource '4279-INVALID' was not found.
 --- POST /api/rentals (User JWT, redacted) ---
-{"transactionId":"TX-4279-95dd6ef74bb6","resourceId":"4279-R1","quantity":2,"days":2,"cost":4,"remainingCapacity":4295,"customerName":"EvidenceDemo","createdAtUtc":"2026-12-22T15:40:55.7252774+00:00","updatedAtUtc":"2026-12-22T15:40:55.7252774+00:00"}
+{"transactionId":"TX-4279-eed41953abcf","resourceId":"4279-R1","quantity":2,"days":2,"cost":4,"remainingCapacity":4295,"customerName":"EvidenceDemo","createdAtUtc":"2026-12-23T21:03:18.0749548+00:00","updatedAtUtc":"2026-12-23T21:03:18.0749548+00:00"}
 --- PUT /api/rentals/{id} (Admin JWT, redacted) ---
-{"transactionId":"TX-4279-95dd6ef74bb6","resourceId":"4279-R1","quantity":3,"days":2,"oldCost":4,"newCost":6,"delta":2,"remainingCapacity":4293,"customerName":"EvidenceDemo","createdAtUtc":"2026-12-22T15:40:55.7252774+00:00","updatedAtUtc":"2026-12-22T15:40:55.7682314+00:00"}
+{"transactionId":"TX-4279-eed41953abcf","resourceId":"4279-R1","quantity":3,"days":2,"oldCost":4,"newCost":6,"delta":2,"remainingCapacity":4293,"customerName":"EvidenceDemo","createdAtUtc":"2026-12-23T21:03:18.0749548+00:00","updatedAtUtc":"2026-12-23T21:03:18.1790335+00:00"}
 --- DELETE /api/rentals/{id} (Admin JWT, redacted) ---
-{"transactionId":"TX-4279-95dd6ef74bb6","resourceId":"4279-R1","releasedCost":6,"remainingCapacity":4299,"eventType":"cancelled","message":"Rental cancelled and credits released."}
+{"transactionId":"TX-4279-eed41953abcf","resourceId":"4279-R1","releasedCost":6,"remainingCapacity":4299,"eventType":"cancelled","message":"Rental cancelled and credits released."}
 --- Duplicate DELETE /api/rentals/{id} -> HTTP 409 (expected 409) ---
---- POST /api/admin/reset (Admin JWT, redacted) ---
-{"success":true,"message":"Credits store reset to seed capacities.","resources":{"4279-R1":4299,"4279-R2":4304,"4279-R3":4309}}
-
---- Live WsClient Output (token redacted) ---
+--- WebSocket console client: one open connection ---
 Connecting to ws://localhost:18080/ws/rentals ...
 Sent: {"action":"subscribe","resourceId":"4279-R1"}
 Listening for JSON messages (Ctrl+C to exit)...
-[2026-12-22T15:40:56.5020388+00:00] Received: {"type":"ack","action":"subscribe","resourceId":"4279-R1","remainingCapacity":4299,"message":"Subscribed to updates for \u00274279-R1\u0027."}
-[2026-12-22T15:40:58.3623452+00:00] Received: {"transactionId":"TX-4279-2fe88ffe6223","resourceId":"4279-R1","eventType":"created","remainingCapacity":4297}
+[2026-12-23T21:03:17.8348362+00:00] Received: {"type":"ack","action":"subscribe","resourceId":"4279-R1","remainingCapacity":4299,"message":"Subscribed to updates for \u00274279-R1\u0027."}
+[2026-12-23T21:03:18.0793828+00:00] Received: {"transactionId":"TX-4279-eed41953abcf","resourceId":"4279-R1","eventType":"created","remainingCapacity":4295}
+[2026-12-23T21:03:18.1812928+00:00] Received: {"transactionId":"TX-4279-eed41953abcf","resourceId":"4279-R1","eventType":"updated","remainingCapacity":4293}
+[2026-12-23T21:03:18.2202798+00:00] Received: {"transactionId":"TX-4279-eed41953abcf","resourceId":"4279-R1","eventType":"cancelled","remainingCapacity":4299}
+--- POST /api/admin/reset (Admin JWT, redacted) ---
+{"success":true,"message":"Credits store reset to seed capacities.","resources":{"4279-R1":4299,"4279-R2":4304,"4279-R3":4309}}
