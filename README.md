@@ -114,7 +114,7 @@ Role-based access control:
 
 ### Setup — Build & Generate Runtime Signing Key / Dummy JWTs
 
-The commands build the solution, create a random 32-byte signing key in memory (never commit it), and create an Admin token, a User token and an expired token.
+Run this first. The commands build the solution, create a random 32-byte signing key in `%TEMP%\scm4279-key.txt` (outside the repository, never commit it), and create an Admin token, a User token and an expired token. Terminals 2 and 3 read the key from this file. If you run Setup again, restart Terminal 2, because the key is new.
 
 #### PowerShell
 ```powershell
@@ -124,6 +124,7 @@ dotnet build SCM-4279.sln -c Release --no-restore
 $bytes = New-Object byte[] 32
 [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
 $env:JWT_SIGNING_KEY = [Convert]::ToBase64String($bytes)
+$env:JWT_SIGNING_KEY | Set-Content "$env:TEMP\scm4279-key.txt"
 $env:JWT_ISSUER      = "scm-4279-issuer"
 $env:JWT_AUDIENCE    = "scm-4279-api"
 
@@ -167,10 +168,9 @@ set JWT_AUDIENCE=scm-4279-api
 
 2. **Terminal 2 — Start Service A (REST, SOAP 1.1, WebSocket, Swagger on port `18080`):**
 
-   **PowerShell:** the first two lines create a random key in `%TEMP%\scm4279-key.txt` (outside the repository) if it does not exist. Terminal 3 reads the same file.
+   **PowerShell:**
    ```powershell
    $keyFile = "$env:TEMP\scm4279-key.txt"
-   if (-not (Test-Path $keyFile)) { $bytes = New-Object byte[] 32; [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes); [Convert]::ToBase64String($bytes) | Set-Content $keyFile }
    $env:ASPNETCORE_URLS  = "http://localhost:18080"
    $env:CREDITS_GRPC_URL = "http://localhost:50051"
    $env:JWT_SIGNING_KEY  = Get-Content $keyFile
