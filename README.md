@@ -112,24 +112,22 @@ Role-based access control:
 
 ## Step-by-Step Guide to Try Each Task
 
-### Setup — Build & Generate Runtime Signing Key / Dummy JWTs
+### Setup — Build, Signing Key and Tokens
 
-The commands build the solution, create a random 32-byte signing key in memory (never commit it), and create an Admin token, a User token and an expired token.
+Open every terminal in the repository folder.
 
 #### PowerShell
+Build once, before you start the services:
 ```powershell
 dotnet restore SCM-4279.sln
 dotnet build SCM-4279.sln -c Release --no-restore
+```
 
-$bytes = New-Object byte[] 32
-[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-$env:JWT_SIGNING_KEY = [Convert]::ToBase64String($bytes)
-$env:JWT_ISSUER      = "scm-4279-issuer"
-$env:JWT_AUDIENCE    = "scm-4279-api"
+The PowerShell commands for Terminals 2, 3 and 4 are complete: paste each one in its own window. They share one random 32-byte signing key. The first terminal that needs the key creates it in `%TEMP%\scm4279-key.txt`, outside the repository, and the other terminals read it. Never commit this key.
 
-$ADMIN_TOKEN   = (dotnet run --no-build -c Release --project clients/TokenGenerator -- --role Admin --raw | Out-String).Trim()
-$USER_TOKEN    = (dotnet run --no-build -c Release --project clients/TokenGenerator -- --role User --raw | Out-String).Trim()
-$EXPIRED_TOKEN = (dotnet run --no-build -c Release --project clients/TokenGenerator -- --role User --expires-minutes -5 --raw | Out-String).Trim()
+After the demo, stop Service A and delete the key:
+```powershell
+Remove-Item "$env:TEMP\scm4279-key.txt"
 ```
 
 #### Windows CMD
@@ -169,11 +167,13 @@ set JWT_AUDIENCE=scm-4279-api
 
    **PowerShell:**
    ```powershell
-   $env:ASPNETCORE_URLS  = "http://localhost:18080"
-   $env:CREDITS_GRPC_URL = "http://localhost:50051"
-   $env:JWT_SIGNING_KEY  = "<same-value-as-your-token-terminal>"
+   $keyFile = "$env:TEMP\scm4279-key.txt"
+   if (-not (Test-Path $keyFile)) { $bytes = New-Object byte[] 32; [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes); [Convert]::ToBase64String($bytes) | Set-Content $keyFile }
+   $env:JWT_SIGNING_KEY  = Get-Content $keyFile
    $env:JWT_ISSUER       = "scm-4279-issuer"
    $env:JWT_AUDIENCE     = "scm-4279-api"
+   $env:ASPNETCORE_URLS  = "http://localhost:18080"
+   $env:CREDITS_GRPC_URL = "http://localhost:50051"
    dotnet run --no-build -c Release --project src/ServiceA
    ```
 
@@ -190,11 +190,11 @@ set JWT_AUDIENCE=scm-4279-api
 3. **Verify health & open Swagger UI:**
    - Health check: `Invoke-RestMethod -Uri "http://localhost:18080/health"` → `{"status":"ok","service":"rental-service-4279","assignment":4279}`
    - Swagger UI: `http://localhost:18080/swagger/index.html` (live OpenAPI JSON: `http://localhost:18080/swagger/v1/swagger.json`, saved snapshot: `docs/openapi.json`)
-   - Click **Authorize**, paste `$USER_TOKEN` or `$ADMIN_TOKEN` (without the `Bearer ` prefix), and use **Try it out**.
+   - Click **Authorize**, paste the value of `$USER_TOKEN` or `$ADMIN_TOKEN` from Terminal 3 (without the `Bearer ` prefix), and use **Try it out**.
 
-4. **Terminal 3 — Try full REST CRUD, delta, boundaries & duplicate release:**
+4. **Terminal 3 — Create the tokens and try full REST CRUD, delta, boundaries & duplicate release:**
 
-   The commands run in this order:
+   The commands read the key, create an Admin token, a User token and an expired token, and then send these requests in order:
 
    | Step | Role | Expected result |
    | --- | --- | --- |
@@ -208,46 +208,37 @@ set JWT_AUDIENCE=scm-4279-api
    | Reset | Admin | `200` |
 
    ```powershell
-   $base = "http://localhost:18080"
+   $keyFile = "$env:TEMP\scm4279-key.txt"
+   if (-not (Test-Path $keyFile)) { $bytes = New-Object byte[] 32; [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes); [Convert]::ToBase64String($bytes) | Set-Content $keyFile }
+   $env:JWT_SIGNING_KEY = Get-Content $keyFile
+   $env:JWT_ISSUER      = "scm-4279-issuer"
+   $env:JWT_AUDIENCE    = "scm-4279-api"
 
-   $created = Invoke-RestMethod -Uri "$base/api/rentals" -Method Post `
-     -ContentType "application/json" `
-     -Headers @{ Authorization = "Bearer $USER_TOKEN" } `
-     -Body '{"resourceId":"4279-R1","quantity":3,"days":2,"customerName":"Demo Crew"}'
+   $ADMIN_TOKEN   = (dotnet run --no-build -c Release --project clients/TokenGenerator -- --role Admin --raw | Out-String).Trim()
+   $USER_TOKEN    = (dotnet run --no-build -c Release --project clients/TokenGenerator -- --role User --raw | Out-String).Trim()
+   $EXPIRED_TOKEN = (dotnet run --no-build -c Release --project clients/TokenGenerator -- --role User --expires-minutes -5 --raw | Out-String).Trim()
+
+   $url   = "http://localhost:18080/api/rentals"
+   $user  = @{ Authorization = "Bearer $USER_TOKEN" }
+   $admin = @{ Authorization = "Bearer $ADMIN_TOKEN" }
+   $json  = "application/json"
+
+   $created = Invoke-RestMethod $url -Method Post -ContentType $json -Headers $user -Body '{"resourceId":"4279-R1","quantity":3,"days":2,"customerName":"Demo Crew"}'
    $created
    $txId = $created.transactionId
 
-   Invoke-RestMethod -Uri "$base/api/rentals/$txId" -Method Get `
-     -Headers @{ Authorization = "Bearer $USER_TOKEN" }
+   Invoke-RestMethod "$url/$txId" -Headers $user
+   Invoke-RestMethod "$url/$txId" -Method Put -ContentType $json -Headers $admin -Body '{"quantity":5,"days":3,"customerName":"Demo Crew Updated"}'
+   Invoke-RestMethod "$url/$txId" -Method Delete -Headers $admin
 
-   Invoke-RestMethod -Uri "$base/api/rentals/$txId" -Method Put `
-     -ContentType "application/json" `
-     -Headers @{ Authorization = "Bearer $ADMIN_TOKEN" } `
-     -Body '{"quantity":5,"days":3,"customerName":"Demo Crew Updated"}'
+   try { Invoke-WebRequest "$url/$txId" -Method Delete -Headers $admin -UseBasicParsing } catch { "Duplicate DELETE status: $([int]$_.Exception.Response.StatusCode)" }
+   try { Invoke-WebRequest $url -Method Post -ContentType $json -Headers $user -Body '{"resourceId":"4279-R1","quantity":1,"days":5}' -UseBasicParsing } catch { "Invalid days=5 status: $([int]$_.Exception.Response.StatusCode)" }
+   try { Invoke-WebRequest $url -Method Post -ContentType $json -Headers $user -Body '{"resourceId":"4279-R1","quantity":2000,"days":3}' -UseBasicParsing } catch { "Insufficient capacity status: $([int]$_.Exception.Response.StatusCode)" }
 
-   Invoke-RestMethod -Uri "$base/api/rentals/$txId" -Method Delete `
-     -Headers @{ Authorization = "Bearer $ADMIN_TOKEN" }
-
-   try {
-     Invoke-WebRequest -Uri "$base/api/rentals/$txId" -Method Delete `
-       -Headers @{ Authorization = "Bearer $ADMIN_TOKEN" } -UseBasicParsing
-   } catch { "Duplicate DELETE status: $([int]$_.Exception.Response.StatusCode)" }
-
-   try {
-     Invoke-WebRequest -Uri "$base/api/rentals" -Method Post -ContentType "application/json" `
-       -Headers @{ Authorization = "Bearer $USER_TOKEN" } `
-       -Body '{"resourceId":"4279-R1","quantity":1,"days":5}' -UseBasicParsing
-   } catch { "Invalid days=5 status: $([int]$_.Exception.Response.StatusCode)" }
-
-   try {
-     Invoke-WebRequest -Uri "$base/api/rentals" -Method Post -ContentType "application/json" `
-       -Headers @{ Authorization = "Bearer $USER_TOKEN" } `
-       -Body '{"resourceId":"4279-R1","quantity":2000,"days":3}' -UseBasicParsing
-   } catch { "Insufficient capacity status: $([int]$_.Exception.Response.StatusCode)" }
-
-   Invoke-RestMethod -Uri "$base/api/admin/reset" -Method Post `
-     -Headers @{ Authorization = "Bearer $ADMIN_TOKEN" }
+   Invoke-RestMethod "http://localhost:18080/api/admin/reset" -Method Post -Headers $admin
    ```
+
+   Keep this terminal open: Tasks 3 and 5 use its tokens. The tokens are valid for 60 minutes. Paste the commands again to get new ones.
 
 5. **Try fail-closed gRPC (`503 Service Unavailable`) & Service B unit tests:**
    Stop **Terminal 1 (Service B)** and re-run `POST /api/rentals` — Service A returns `HTTP 503` without storing any transaction. Or run the automated tests:
@@ -315,14 +306,15 @@ Live WSDL endpoint: `http://localhost:18080/soap/rental-availability?wsdl`
 
 ### Task 4 — WebSocket Real-Time Updates (`/ws/rentals` + `clients/WsClient`)
 
-1. **Terminal 3 — Start console WebSocket client:**
+1. **Terminal 4 — Start console WebSocket client:** Terminals 1 and 2 must be running. The client listens for 5 minutes.
 
    **PowerShell:**
    ```powershell
-   dotnet run --no-build -c Release --project clients/WsClient -- `
-     --url ws://localhost:18080/ws/rentals `
-     --resource 4279-R1 `
-     --token $USER_TOKEN
+   $env:JWT_SIGNING_KEY = Get-Content "$env:TEMP\scm4279-key.txt"
+   $env:JWT_ISSUER      = "scm-4279-issuer"
+   $env:JWT_AUDIENCE    = "scm-4279-api"
+   $USER_TOKEN = (dotnet run --no-build -c Release --project clients/TokenGenerator -- --role User --raw | Out-String).Trim()
+   dotnet run --no-build -c Release --project clients/WsClient -- --url ws://localhost:18080/ws/rentals --resource 4279-R1 --token $USER_TOKEN --timeout-seconds 300
    ```
 
    **Windows CMD:**
@@ -334,7 +326,7 @@ Live WSDL endpoint: `http://localhost:18080/soap/rental-availability?wsdl`
    ```json
    {"type":"ack","action":"subscribe","resourceId":"4279-R1","remainingCapacity":4299,"message":"Subscribed to updates for '4279-R1'."}
    ```
-   Then run `POST`, `PUT`, and `DELETE` on `4279-R1` from Task 2 to observe live JSON events:
+   Then run the Task 2 commands again in Terminal 3 (`POST`, `PUT`, and `DELETE` on `4279-R1`) to observe live JSON events in Terminal 4:
    - `{"transactionId":"...","resourceId":"4279-R1","eventType":"created","remainingCapacity":4293}`
    - `{"transactionId":"...","resourceId":"4279-R1","eventType":"updated","remainingCapacity":4284}`
    - `{"transactionId":"...","resourceId":"4279-R1","eventType":"cancelled","remainingCapacity":4299}`
@@ -356,7 +348,7 @@ Live WSDL endpoint: `http://localhost:18080/soap/rental-availability?wsdl`
 
 ### Task 5 — JWT Authentication & Role-Based Access Control (RBAC)
 
-1. **Run live `401` / `403` / `200` checks (PowerShell):** in order, a missing token (`401`), an invalid token (`401`), an expired token (`401`), a User token on the Admin-only reset (`403`), and an Admin token on the reset (`200`).
+1. **Terminal 3 — Run live `401` / `403` / `200` checks (PowerShell):** in order, a missing token (`401`), an invalid token (`401`), an expired token (`401`), a User token on the Admin-only reset (`403`), and an Admin token on the reset (`200`). The tokens come from the Task 2 commands in the same terminal.
    ```powershell
    $base = "http://localhost:18080"
 
