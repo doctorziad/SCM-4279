@@ -167,11 +167,13 @@ set JWT_AUDIENCE=scm-4279-api
 
 2. **Terminal 2 — Start Service A (REST, SOAP 1.1, WebSocket, Swagger on port `18080`):**
 
-   **PowerShell:**
+   **PowerShell:** the first two lines create a random key in `%TEMP%\scm4279-key.txt` (outside the repository) if it does not exist. Terminal 3 reads the same file.
    ```powershell
+   $keyFile = "$env:TEMP\scm4279-key.txt"
+   if (-not (Test-Path $keyFile)) { $bytes = New-Object byte[] 32; [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes); [Convert]::ToBase64String($bytes) | Set-Content $keyFile }
    $env:ASPNETCORE_URLS  = "http://localhost:18080"
    $env:CREDITS_GRPC_URL = "http://localhost:50051"
-   $env:JWT_SIGNING_KEY  = "<same-value-as-your-token-terminal>"
+   $env:JWT_SIGNING_KEY  = Get-Content $keyFile
    $env:JWT_ISSUER       = "scm-4279-issuer"
    $env:JWT_AUDIENCE     = "scm-4279-api"
    dotnet run --no-build -c Release --project src/ServiceA
@@ -194,7 +196,7 @@ set JWT_AUDIENCE=scm-4279-api
 
 4. **Terminal 3 — Try full REST CRUD, delta, boundaries & duplicate release:**
 
-   The commands run in this order:
+   The first lines read the key of Terminal 2 and create the tokens. Then the commands run in this order:
 
    | Step | Role | Expected result |
    | --- | --- | --- |
@@ -208,6 +210,13 @@ set JWT_AUDIENCE=scm-4279-api
    | Reset | Admin | `200` |
 
    ```powershell
+   $env:JWT_SIGNING_KEY = Get-Content "$env:TEMP\scm4279-key.txt"
+   $env:JWT_ISSUER      = "scm-4279-issuer"
+   $env:JWT_AUDIENCE    = "scm-4279-api"
+   $ADMIN_TOKEN   = (dotnet run --no-build -c Release --project clients/TokenGenerator -- --role Admin --raw | Out-String).Trim()
+   $USER_TOKEN    = (dotnet run --no-build -c Release --project clients/TokenGenerator -- --role User --raw | Out-String).Trim()
+   $EXPIRED_TOKEN = (dotnet run --no-build -c Release --project clients/TokenGenerator -- --role User --expires-minutes -5 --raw | Out-String).Trim()
+
    $base = "http://localhost:18080"
 
    $created = Invoke-RestMethod -Uri "$base/api/rentals" -Method Post `
