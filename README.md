@@ -73,10 +73,13 @@ Stored in `assignment-config.json`. Service B reads the capacities and the busin
 
 ## Prerequisites
 
-- **.NET 8 SDK** (if `dotnet` on `PATH` points only to a runtime, use `$env:USERPROFILE\.dotnet\dotnet.exe` in PowerShell or `"%USERPROFILE%\.dotnet\dotnet.exe"` in CMD):
+- **.NET 8 SDK** (this should print `8.0.x`):
   ```powershell
-  $DOTNET = if ((Get-Command dotnet -ErrorAction SilentlyContinue) -and (& dotnet --list-sdks 2>$null)) { "dotnet" } else { "$env:USERPROFILE\.dotnet\dotnet.exe" }
-  & $DOTNET --version   # should print 8.0.x
+  dotnet --version
+  ```
+  If this prints an error because the SDK is only in your user folder, run this once in each PowerShell window:
+  ```powershell
+  $env:Path = "$env:USERPROFILE\.dotnet;$env:Path"
   ```
 - **Microsoft Edge** (`msedge.exe`) for headless `.png` screenshot capture (no Chrome required).
 - **Docker**, **`kind`**, and **`kubectl`** (required for Task 6 container and cluster steps):
@@ -111,23 +114,22 @@ Role-based access control:
 
 ### Setup — Build & Generate Runtime Signing Key / Dummy JWTs
 
+The commands build the solution, create a random 32-byte signing key in memory (never commit it), and create an Admin token, a User token and an expired token.
+
 #### PowerShell
 ```powershell
-$DOTNET = if ((Get-Command dotnet -ErrorAction SilentlyContinue) -and (& dotnet --list-sdks 2>$null)) { "dotnet" } else { "$env:USERPROFILE\.dotnet\dotnet.exe" }
-& $DOTNET restore SCM-4279.sln
-& $DOTNET build SCM-4279.sln -c Release --no-restore
+dotnet restore SCM-4279.sln
+dotnet build SCM-4279.sln -c Release --no-restore
 
-# Generate a random 32-byte signing key in memory (never commit it)
 $bytes = New-Object byte[] 32
 [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
 $env:JWT_SIGNING_KEY = [Convert]::ToBase64String($bytes)
 $env:JWT_ISSUER      = "scm-4279-issuer"
 $env:JWT_AUDIENCE    = "scm-4279-api"
 
-# Generate dummy Admin, User, and expired tokens
-$ADMIN_TOKEN   = (& $DOTNET run --no-build -c Release --project clients/TokenGenerator -- --role Admin --raw | Out-String).Trim()
-$USER_TOKEN    = (& $DOTNET run --no-build -c Release --project clients/TokenGenerator -- --role User --raw | Out-String).Trim()
-$EXPIRED_TOKEN = (& $DOTNET run --no-build -c Release --project clients/TokenGenerator -- --role User --expires-minutes -5 --raw | Out-String).Trim()
+$ADMIN_TOKEN   = (dotnet run --no-build -c Release --project clients/TokenGenerator -- --role Admin --raw | Out-String).Trim()
+$USER_TOKEN    = (dotnet run --no-build -c Release --project clients/TokenGenerator -- --role User --raw | Out-String).Trim()
+$EXPIRED_TOKEN = (dotnet run --no-build -c Release --project clients/TokenGenerator -- --role User --expires-minutes -5 --raw | Out-String).Trim()
 ```
 
 #### Windows CMD
@@ -153,7 +155,7 @@ set JWT_AUDIENCE=scm-4279-api
    ```powershell
    $env:GRPC_PORT = "50051"
    Remove-Item Env:ASPNETCORE_URLS -ErrorAction SilentlyContinue
-   & $DOTNET run --no-build -c Release --project src/ServiceB
+   dotnet run --no-build -c Release --project src/ServiceB
    ```
 
    **Windows CMD:**
@@ -172,7 +174,7 @@ set JWT_AUDIENCE=scm-4279-api
    $env:JWT_SIGNING_KEY  = "<same-value-as-your-token-terminal>"
    $env:JWT_ISSUER       = "scm-4279-issuer"
    $env:JWT_AUDIENCE     = "scm-4279-api"
-   & $DOTNET run --no-build -c Release --project src/ServiceA
+   dotnet run --no-build -c Release --project src/ServiceA
    ```
 
    **Windows CMD:**
@@ -191,10 +193,23 @@ set JWT_AUDIENCE=scm-4279-api
    - Click **Authorize**, paste `$USER_TOKEN` or `$ADMIN_TOKEN` (without the `Bearer ` prefix), and use **Try it out**.
 
 4. **Terminal 3 — Try full REST CRUD, delta, boundaries & duplicate release:**
+
+   The commands run in this order:
+
+   | Step | Role | Expected result |
+   | --- | --- | --- |
+   | Create | User or Admin | `201`, cost = 3 * 2 = 6, remaining = 4293 |
+   | Read | User or Admin | `200` |
+   | Update | Admin | `200`, new cost = 5 * 3 = 15, delta = +9, remaining = 4284 |
+   | Delete | Admin | `200`, releases 15, remaining = 4299 |
+   | Delete again | Admin | `409` |
+   | Create with `days` = 5 | User or Admin | `400` |
+   | Create with too much quantity | User or Admin | `409` |
+   | Reset | Admin | `200` |
+
    ```powershell
    $base = "http://localhost:18080"
 
-   # Create (User or Admin) — cost = 3 * 2 = 6, remaining = 4293 (HTTP 201)
    $created = Invoke-RestMethod -Uri "$base/api/rentals" -Method Post `
      -ContentType "application/json" `
      -Headers @{ Authorization = "Bearer $USER_TOKEN" } `
@@ -202,41 +217,34 @@ set JWT_AUDIENCE=scm-4279-api
    $created
    $txId = $created.transactionId
 
-   # Read (User or Admin) — HTTP 200
    Invoke-RestMethod -Uri "$base/api/rentals/$txId" -Method Get `
      -Headers @{ Authorization = "Bearer $USER_TOKEN" }
 
-   # Update (Admin only) — newCost = 5 * 3 = 15, delta = +9, remaining = 4284 (HTTP 200)
    Invoke-RestMethod -Uri "$base/api/rentals/$txId" -Method Put `
      -ContentType "application/json" `
      -Headers @{ Authorization = "Bearer $ADMIN_TOKEN" } `
      -Body '{"quantity":5,"days":3,"customerName":"Demo Crew Updated"}'
 
-   # Cancel / Delete (Admin only) — releases 15, remaining = 4299 (HTTP 200)
    Invoke-RestMethod -Uri "$base/api/rentals/$txId" -Method Delete `
      -Headers @{ Authorization = "Bearer $ADMIN_TOKEN" }
 
-   # Duplicate Delete (Admin only) — expect HTTP 409 Conflict
    try {
      Invoke-WebRequest -Uri "$base/api/rentals/$txId" -Method Delete `
        -Headers @{ Authorization = "Bearer $ADMIN_TOKEN" } -UseBasicParsing
    } catch { "Duplicate DELETE status: $([int]$_.Exception.Response.StatusCode)" }
 
-   # Invalid business rule (days = 5) — expect HTTP 400 Bad Request
    try {
      Invoke-WebRequest -Uri "$base/api/rentals" -Method Post -ContentType "application/json" `
        -Headers @{ Authorization = "Bearer $USER_TOKEN" } `
        -Body '{"resourceId":"4279-R1","quantity":1,"days":5}' -UseBasicParsing
    } catch { "Invalid days=5 status: $([int]$_.Exception.Response.StatusCode)" }
 
-   # Insufficient capacity — expect HTTP 409 Conflict
    try {
      Invoke-WebRequest -Uri "$base/api/rentals" -Method Post -ContentType "application/json" `
        -Headers @{ Authorization = "Bearer $USER_TOKEN" } `
        -Body '{"resourceId":"4279-R1","quantity":2000,"days":3}' -UseBasicParsing
    } catch { "Insufficient capacity status: $([int]$_.Exception.Response.StatusCode)" }
 
-   # Reset both stores to seed capacities (Admin only) — HTTP 200
    Invoke-RestMethod -Uri "$base/api/admin/reset" -Method Post `
      -Headers @{ Authorization = "Bearer $ADMIN_TOKEN" }
    ```
@@ -244,8 +252,8 @@ set JWT_AUDIENCE=scm-4279-api
 5. **Try fail-closed gRPC (`503 Service Unavailable`) & Service B unit tests:**
    Stop **Terminal 1 (Service B)** and re-run `POST /api/rentals` — Service A returns `HTTP 503` without storing any transaction. Or run the automated tests:
    ```powershell
-   & $DOTNET test SCM-4279.sln -c Release --no-build --filter "FullyQualifiedName~CreditsStoreTests" --verbosity normal
-   & $DOTNET test SCM-4279.sln -c Release --no-build --filter "FullyQualifiedName~FailClosed_WhenGrpcUnavailable" --verbosity normal
+   dotnet test SCM-4279.sln -c Release --no-build --filter "FullyQualifiedName~CreditsStoreTests" --verbosity normal
+   dotnet test SCM-4279.sln -c Release --no-build --filter "FullyQualifiedName~FailClosed_WhenGrpcUnavailable" --verbosity normal
    ```
 
 ---
@@ -255,7 +263,7 @@ set JWT_AUDIENCE=scm-4279-api
 Static WSDL contract: `docs/rental-availability.wsdl`  
 Live WSDL endpoint: `http://localhost:18080/soap/rental-availability?wsdl`
 
-1. **Valid SOAP 1.1 request (PowerShell):**
+1. **Valid SOAP 1.1 request (PowerShell):** the status is `200`, and the content shows `TotalCapacity`, `ReservedCredits`, `RemainingCapacity` and `Available`.
    ```powershell
    $soapValid = @'
    <?xml version="1.0" encoding="utf-8"?>
@@ -273,8 +281,8 @@ Live WSDL endpoint: `http://localhost:18080/soap/rental-availability?wsdl`
      -Method Post -ContentType "text/xml; charset=utf-8" `
      -Headers @{ SOAPAction = '"http://scm-4279.local/soap/rental-availability/IRentalAvailabilitySoapService/GetResourceAvailability"' } `
      -Body $soapValid -UseBasicParsing
-   $resp.StatusCode   # 200
-   $resp.Content      # Reflects TotalCapacity, ReservedCredits, RemainingCapacity, Available
+   $resp.StatusCode
+   $resp.Content
    ```
 
 2. **Invalid resource ID — SOAP 1.1 Fault (`HTTP 500`):**
@@ -300,7 +308,7 @@ Live WSDL endpoint: `http://localhost:18080/soap/rental-availability?wsdl`
 
 3. **Run Task 3 tests:**
    ```powershell
-   & $DOTNET test SCM-4279.sln -c Release --no-build --filter "FullyQualifiedName~Soap11_" --verbosity normal
+   dotnet test SCM-4279.sln -c Release --no-build --filter "FullyQualifiedName~Soap11_" --verbosity normal
    ```
 
 ---
@@ -311,7 +319,7 @@ Live WSDL endpoint: `http://localhost:18080/soap/rental-availability?wsdl`
 
    **PowerShell:**
    ```powershell
-   & $DOTNET run --no-build -c Release --project clients/WsClient -- `
+   dotnet run --no-build -c Release --project clients/WsClient -- `
      --url ws://localhost:18080/ws/rentals `
      --resource 4279-R1 `
      --token $USER_TOKEN
@@ -333,7 +341,7 @@ Live WSDL endpoint: `http://localhost:18080/soap/rental-availability?wsdl`
 
 2. **Test rejected handshake (`401`):**
    ```powershell
-   & $DOTNET run --no-build -c Release --project clients/WsClient -- `
+   dotnet run --no-build -c Release --project clients/WsClient -- `
      --url ws://localhost:18080/ws/rentals `
      --resource 4279-R1 `
      --token "invalid.token.here"
@@ -341,40 +349,35 @@ Live WSDL endpoint: `http://localhost:18080/soap/rental-availability?wsdl`
 
 3. **Run Task 4 tests:**
    ```powershell
-   & $DOTNET test SCM-4279.sln -c Release --no-build --filter "FullyQualifiedName~WebSocket_" --verbosity normal
+   dotnet test SCM-4279.sln -c Release --no-build --filter "FullyQualifiedName~WebSocket_" --verbosity normal
    ```
 
 ---
 
 ### Task 5 — JWT Authentication & Role-Based Access Control (RBAC)
 
-1. **Run live `401` / `403` / `200` checks (PowerShell):**
+1. **Run live `401` / `403` / `200` checks (PowerShell):** in order, a missing token (`401`), an invalid token (`401`), an expired token (`401`), a User token on the Admin-only reset (`403`), and an Admin token on the reset (`200`).
    ```powershell
    $base = "http://localhost:18080"
 
-   # Missing token -> 401
    try { Invoke-WebRequest "$base/api/rentals" -Method Post -ContentType "application/json" -Body '{"resourceId":"4279-R1","quantity":1,"days":1}' -UseBasicParsing }
    catch { "Missing JWT: $([int]$_.Exception.Response.StatusCode)" }
 
-   # Invalid token -> 401
    try { Invoke-WebRequest "$base/api/rentals" -Method Post -ContentType "application/json" -Headers @{ Authorization = "Bearer bad.jwt.value" } -Body '{"resourceId":"4279-R1","quantity":1,"days":1}' -UseBasicParsing }
    catch { "Invalid JWT: $([int]$_.Exception.Response.StatusCode)" }
 
-   # Expired token -> 401
    try { Invoke-WebRequest "$base/api/rentals" -Method Post -ContentType "application/json" -Headers @{ Authorization = "Bearer $EXPIRED_TOKEN" } -Body '{"resourceId":"4279-R1","quantity":1,"days":1}' -UseBasicParsing }
    catch { "Expired JWT: $([int]$_.Exception.Response.StatusCode)" }
 
-   # Valid User token calling Admin-only reset -> 403
    try { Invoke-WebRequest "$base/api/admin/reset" -Method Post -Headers @{ Authorization = "Bearer $USER_TOKEN" } -UseBasicParsing }
    catch { "User reset (Admin-only): $([int]$_.Exception.Response.StatusCode)" }
 
-   # Valid Admin token calling reset -> 200
    Invoke-RestMethod "$base/api/admin/reset" -Method Post -Headers @{ Authorization = "Bearer $ADMIN_TOKEN" }
    ```
 
 2. **Run Task 5 tests:**
    ```powershell
-   & $DOTNET test SCM-4279.sln -c Release --no-build --filter "FullyQualifiedName~Security_JwtValidation" --verbosity normal
+   dotnet test SCM-4279.sln -c Release --no-build --filter "FullyQualifiedName~Security_JwtValidation" --verbosity normal
    ```
 
 ---
@@ -424,21 +427,22 @@ $env:JWT_SIGNING_KEY = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64Stri
 
 #### 7a. Run All 25 Automated Tests
 ```powershell
-& $DOTNET test SCM-4279.sln -c Release --no-build --verbosity normal
+dotnet test SCM-4279.sln -c Release --no-build --verbosity normal
 ```
 Covers REST CRUD, business-rule boundaries (`quantity >= 1`, `days` in `1..4`), insufficient capacity rollback, `PUT` deltas, duplicate-release rejection (`409`), fail-closed gRPC (`503`), a lost gRPC answer (credits are given back), SOAP 1.1 valid/WSDL/fault responses, WebSocket JWT handshake + ack/error + broadcasts, and JWT `401`/`403` RBAC enforcement.
 
 #### 7b. Capture Real Microsoft Edge Headless Screenshots
 
-**PowerShell:**
+**PowerShell, with the script:** it saves the logs in `evidence/` and the PNG files in `evidence/screenshots/`. It skips a URL that does not answer and does not create a fake image.
 ```powershell
-# Scripted evidence capture (logs -> evidence/, PNGs -> evidence/screenshots/; skips unreachable URLs without creating fake images)
 powershell -ExecutionPolicy Bypass -File scripts/capture-evidence.ps1 -Browser edge -Urls @(
   "http://localhost:18080/swagger/index.html",
   "http://localhost:18080/soap/rental-availability?wsdl"
 )
+```
 
-# Direct Edge headless command
+**PowerShell, with Edge directly:**
+```powershell
 & "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" `
   --headless=new --disable-gpu --virtual-time-budget=5000 --window-size=1280,900 `
   --user-data-dir="$env:TEMP\scm4279-edge" `
